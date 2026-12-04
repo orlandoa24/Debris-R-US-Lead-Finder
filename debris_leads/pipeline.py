@@ -201,8 +201,10 @@ def run_source(key: str, cfg: dict | None = None, conn: sqlite3.Connection | Non
 
             # Detail pages: only for in-progress candidates we haven't enriched yet.
             budget = int(scfg.get("details_per_run", 60))
+            # Closest to issuance first: those contractors are about to order a dumpster.
+            urgency = {"ready_to_issue": 0, "in_review": 1, "pre_submittal": 2}
             todo = []
-            for rp in records:
+            for rp in sorted(records, key=lambda r: urgency.get(classify_stage(r.status_raw, r.record_id), 3)):
                 if len(todo) >= budget:
                     break
                 row = conn.execute("SELECT detail_fetched FROM permits WHERE source=? AND record_id=?",

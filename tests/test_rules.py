@@ -16,6 +16,16 @@ from debris_leads.geo import extract_zip, road_miles_from_yard
     ("Residential Alteration/Addition", "Replace existing front bay window", []),
     ("Residential Electrical Express", "replace panel", []),
     ("Commercial Alteration/Addition", "Void this", []),
+    ("Construction Permit", "Installation of inground swimming pool", []),
+    ("Construction Permit", "Install Boat Docks", []),
+    ("Construction Permit", "Install New Push Thru Lit Sign Cabinet Direct Mounted to N. Front Wall", []),
+    ("Construction Permit", "Addition of 15 fire sprinklers to accommodate new porte cochere", []),
+    ("Construction Permit", "Add Pre-Engineered Self Supported Metal Connector Building", ["new_construction"]),
+    ("Construction Permit", "Approximately 417 Linear ft of Existing Fabric Canopy Recovers", []),
+    ("Construction Permit", "INSTALL NEW COMPOSITE PANEL ROOF SCREEN ENCLOSURE ON EXISTING DECK", ["alteration", "_light"]),
+    ("Construction Permit", "To build a 5 bedroom 2 bath single family, concrete block home.", ["new_construction"]),
+    ("Construction Permit", "Post-storm repair: reconstruction of exterior walls and roof, demo damaged trusses",
+     ["roof", "storm_damage"]),
     ("AC Change Out Residential Express", "change out condenser", []),
     ("Re-Review", "Replace shingle roof with metal", []),
     ("Residential New", "New SFR 2 story 3 bedrooms 2 bath", ["new_construction"]),
@@ -40,8 +50,16 @@ def test_work_type_field_drives_category():
                                                "ALTERATIONS/REPAIRS - RESIDENTIAL")
 
 
+def test_generic_work_type_needs_debris_signal():
+    wt = "ALTERATIONS/REPAIRS - COMMERCIAL"
+    assert classify_categories("Construction Permit", "4 zone irrigation system connected to shallow well", "", wt) == []
+    assert classify_categories("Construction Permit", "Install 48a ev charger hardwired outside", "", wt) == []
+    assert "alteration" in classify_categories("Construction Permit", "Replace interior drywall in various areas", "", wt)
+
+
 def test_light_jobs_are_flagged():
-    cats = classify_categories("Construction Permit", "Pergola with electric", "", "ALTERATIONS/REPAIRS - RESIDENTIAL")
+    cats = classify_categories("Construction Permit", "Installation of a new screen enclosure on an existing deck", "",
+                               "ALTERATIONS/REPAIRS - RESIDENTIAL")
     assert "_light" in cats
 
 

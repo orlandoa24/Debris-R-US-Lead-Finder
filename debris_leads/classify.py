@@ -73,7 +73,8 @@ CATEGORY_PATTERNS: dict[str, re.Pattern[str]] = {
         r"\bnew (?:sfr|single[- ]family|residence|home|construction|townhome|townhouse|duplex|"
         r"building|metal building|villa|commercial building|build\b)|\bconstruct(?:ion of)? (?:a |an )?new\b|"
         r"\bnew single family|\bnew construction of|\bconstruction of an? (?:approximately )?[\d,]+[- ]square[- ]f(?:oo|ee)t\b|"
-        r"\bpre-?engineered (?:metal )?building",
+        r"\bpre-?engineered(?: [\w-]+){0,4} building|"
+        r"\b(?:build|construct)\b(?:(?!existing)[^.;]){0,40}\bsingle[- ]family\b(?:(?!existing)[^.;]){0,40}\b(?:home|house|residence|dwelling)\b",
         re.I,
     ),
 }
@@ -106,6 +107,8 @@ def classify_categories(record_type: str = "", description: str = "", project_na
     for pat, cat in RECORD_TYPE_HINTS:
         if pat.search(rt):
             found.add(cat)
+    desc_text = " ".join(x for x in (description, project_name) if x)
+    from_text = {c for c, pat in CATEGORY_PATTERNS.items() if pat.search(desc_text)}
     # Work type field from City of Sarasota, e.g. "ALTERATIONS/REPAIRS - RESIDENTIAL", "ADDITION".
     if work_type:
         if re.search(r"addition", work_type, re.I):
@@ -117,6 +120,11 @@ def classify_categories(record_type: str = "", description: str = "", project_na
         if re.search(r"roof", work_type, re.I):
             found.add("roof")
     if re.match(r"^\W*(?:void|test|cancel(?:led)?|duplicate)\b", description or "", re.I):
+        return []
+    # Signage and fire-protection trade permits: no tear-out debris.
+    if re.search(r"channel letters|dimensional letters|sign cabinet|vinyl graphics|monument sign|wall sign|"
+                 r"fire sprinklers?|fire alarm|sprinkler heads?", description or "", re.I) and not re.search(
+                 r"remodel|renovat|demo|remov|tear|build[- ]?out", description or "", re.I):
         return []
     if description and TRADE_ONLY.search(description) and found <= {"alteration", "remodel"}:
         return []
@@ -136,6 +144,24 @@ def classify_categories(record_type: str = "", description: str = "", project_na
         found -= {"kitchen", "bathroom", "remodel", "alteration", "addition"}
         if not re.search(r"re-?roof|tear[- ]?off|replace", text, re.I):
             found.discard("roof")
+    tears_out = re.search(r"remov|demo|tear|re-?roof|replace (?:the )?(?:existing )?roof|roof replacement", text, re.I)
+    # Aluminum/composite roofs over patios and screen rooms are new structures, not a re-roof tear-off.
+    if "roof" in found and not tears_out and re.search(
+            r"screen (?:room|enclosure)|pergola|carport|patio (?:cover|roof)|composite (?:panel )?roof|"
+            r"insulated (?:roof )?panel|aluminum roof|sun control|shade structure", text, re.I):
+        found.discard("roof")
+        found.add("alteration")
+    # Site work with no tear-out debris: pools, docks, paving, awnings, fences, signs.
+    if found <= {"alteration"} and not tears_out and re.search(
+            r"\b(?:(?:in-?ground |swimming |new )*pool|spa|boat ?(?:dock|lift)s?|docks?|piers?|seawall|parking lot|paving|"
+            r"driveway|awnings?|canop(?:y|ies)|sun control|shade (?:sail|structure)|fence|signs?|flag ?pole|"
+            r"generator|solar)\b", text, re.I):
+        return []
+    # "Alteration" only from a generic work-type field (irrigation, EV charger, backflow…): needs a debris signal.
+    if found == {"alteration"} and "alteration" not in from_text and description and not re.search(
+            r"remov|demo|tear|gut|renovat|remodel|replac|convert|conversion|drywall|fram(?:e|ing)|reconstruct|"
+            r"rebuild|repair|interior|enclos|cabinet|floor", description, re.I):
+        return []
     # Pergolas, decks, screen rooms etc. labelled "alteration" with nothing to tear out
     if found == {"alteration"} and re.search(
         r"\b(pergola|deck|screen (room|enclosure)|carport|pavers?|shed|gazebo|dock|boat ?lift|seawall)\b",
