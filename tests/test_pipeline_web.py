@@ -77,3 +77,23 @@ def test_csv_upload(cfg):
     r = c.post("/import", files={"file": ("x.csv", csv_text, "text/csv")}, data={"source": "palmetto"},
                follow_redirects=False)
     assert r.status_code == 303 and "1+new" in r.headers["location"].replace("%20", "+")
+
+
+def test_digest_and_scheduler(cfg):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from debris_leads import digest
+    from debris_leads.scheduler import _next_run
+
+    with db.session() as conn:
+        pipeline.upsert(conn, _permit(), cfg)
+        subject, text, body = digest.build(conn, cfg)
+        assert "1 new leads" in subject and "EXAMPLE ROOFING" in body
+        msg = digest.send(conn, cfg)  # email disabled in example config → writes the HTML file only
+        assert "written" in msg
+
+    tz = ZoneInfo("America/New_York")
+    now = datetime(2026, 12, 4, 7, 0, tzinfo=tz)
+    assert _next_run(["06:15", "13:15"], now) == datetime(2026, 12, 4, 13, 15, tzinfo=tz)
+    assert _next_run(["06:15"], now) == datetime(2026, 12, 5, 6, 15, tzinfo=tz)
