@@ -18,6 +18,7 @@ from debris_leads.geo import extract_zip, road_miles_from_yard
     ("Commercial Alteration/Addition", "Void this", []),
     ("Construction Permit", "Installation of inground swimming pool", []),
     ("Construction Permit", "Install Boat Docks", []),
+    ("Construction Permit", "US TENT RENTAL HAS BEEN ASKED TO SET UP A 20X30 TENT AT THE PARK", []),
     ("Construction Permit", "Install New Push Thru Lit Sign Cabinet Direct Mounted to N. Front Wall", []),
     ("Construction Permit", "Addition of 15 fire sprinklers to accommodate new porte cochere", []),
     ("Construction Permit", "Add Pre-Engineered Self Supported Metal Connector Building", ["new_construction"]),

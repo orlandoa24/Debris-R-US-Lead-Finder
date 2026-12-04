@@ -181,8 +181,11 @@ def fleet_status(conn: sqlite3.Connection, cfg: dict) -> dict[str, Any]:
         pipeline_n = conn.execute("SELECT COUNT(*) FROM permits WHERE is_lead=1 AND est_size=? "
                                   "AND crm_status NOT IN ('lost','not_interested','won')", (s,)).fetchone()[0]
         avail = total - on_rent - scheduled
+        # Leads aren't bookings: only warn when the jobs you'd expect to win outnumber free cans.
+        expected = round(demand * float(cfg.get("business", {}).get("expected_win_rate", 0.25)))
         out.append({"size": s, "total": total, "on_rent": on_rent, "scheduled": scheduled, "available": avail,
-                    "hot_demand": demand, "pipeline": pipeline_n, "tight": demand > max(avail, 0)})
+                    "hot_demand": demand, "expected": expected, "pipeline": pipeline_n,
+                    "tight": expected > max(avail, 0)})
     bookings = [dict(r) for r in conn.execute(
         "SELECT b.*, p.record_id, p.primary_category FROM bookings b LEFT JOIN permits p ON p.id=b.permit_id "
         "WHERE b.status IN ('scheduled','on_rent') OR b.pickup_date>=? ORDER BY COALESCE(b.drop_date,'9999')",

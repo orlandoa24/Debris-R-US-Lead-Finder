@@ -123,7 +123,7 @@ def classify_categories(record_type: str = "", description: str = "", project_na
         return []
     # Signage and fire-protection trade permits: no tear-out debris.
     if re.search(r"channel letters|dimensional letters|sign cabinet|vinyl graphics|monument sign|wall sign|"
-                 r"fire sprinklers?|fire alarm|sprinkler heads?", description or "", re.I) and not re.search(
+                 r"fire sprinklers?|fire alarm|sprinkler heads?|\b(?:temporary |event )?tents?\b", description or "", re.I) and not re.search(
                  r"remodel|renovat|demo|remov|tear|build[- ]?out", description or "", re.I):
         return []
     if description and TRADE_ONLY.search(description) and found <= {"alteration", "remodel"}:

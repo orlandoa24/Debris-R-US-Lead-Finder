@@ -7,12 +7,12 @@
   <div class="kpi {{ 'hot' if s.tight }}">
     <div class="n">{{ s.available }}<small> / {{ s.total }}</small></div>
     <div class="l">{{ s.size }}-yard available</div>
-    <div class="small muted">{{ s.on_rent }} on rent · {{ s.scheduled }} booked (14d) · {{ s.hot_demand }} ready-to-issue jobs want one · {{ s.pipeline }} in pipeline</div>
+    <div class="small muted">{{ s.on_rent }} on rent · {{ s.scheduled }} booked (14d) · {{ s.hot_demand }} ready-to-issue jobs want one (~{{ s.expected }} likely wins) · {{ s.pipeline }} in pipeline</div>
   </div>
 {% endfor %}
 </section>
 {% if fleet.sizes|selectattr('tight')|list %}
-<div class="banner storm">More ready-to-issue jobs than free units for
+<div class="banner storm">Likely wins from ready-to-issue jobs exceed free units for
 {% for s in fleet.sizes if s.tight %}{{ s.size }}-yard{% if not loop.last %}, {% endif %}{% endfor %}.
 Prioritize the highest-value jobs, or offer the next size up at the same price to keep the customer.</div>
 {% endif %}

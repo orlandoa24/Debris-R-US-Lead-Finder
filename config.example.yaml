@@ -10,6 +10,9 @@ business:
   yard_lat: 27.3364
   yard_lon: -82.5307
   trucks: 2
+  # Share of ready-to-issue leads you expect to win. Fleet warnings fire when the expected wins
+  # for a size outnumber the free cans of that size.
+  expected_win_rate: 0.25
 
 # Pricing. Each size includes a ton allowance, 7 days, drop-off and pickup.
 pricing:
