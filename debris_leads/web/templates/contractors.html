@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% from "_macros.html" import phone %}
+{% block title %}Contractors{% endblock %}
+{% block content %}
+<h1>Contractors <small>who's pulling the permits: your account targets</small></h1>
+<p class="muted">Contractors with several active permits are worth a standing-account pitch (volume pricing, priority drops),
+not just a one-off rental. Sorted by active leads, then total permits over the last {{ days }} days.</p>
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search contractor…">
+  <select name="days">{% for d in [30, 90, 180, 365] %}<option value="{{ d }}" {{ 'selected' if d == days }}>Last {{ d }} days</option>{% endfor %}</select>
+  <button class="btn">Go</button>
+</form>
+<div class="tablewrap">
+<table>
+<thead><tr><th>Contractor</th><th>Phone</th><th>Active leads</th><th>Permits</th><th>Typical work</th><th>Pipeline</th><th>Last permit</th><th>Account</th></tr></thead>
+<tbody>
+{% for c in rows %}
+<tr>
+  <td><a href="/contractors/{{ urlquote(c.key) }}"><b>{{ c.name|short(40) }}</b></a>{% if c.contact and c.contact != c.name %}<div class="muted small">{{ c.contact|short(30) }}</div>{% endif %}</td>
+  <td class="nowrap">{{ phone(c.phone) }}</td>
+  <td>{{ c.active_leads }}</td>
+  <td>{{ c.permits }}</td>
+  <td class="small">{% for cat, n in c.top_cats %}<span class="tag t-{{ cat }}">{{ CATEGORY_LABELS.get(cat, cat) }} {{ n }}</span>{% endfor %}</td>
+  <td>{{ c.pipeline|money }}</td>
+  <td class="nowrap">{{ c.last }}</td>
+  <td><span class="acct a-{{ c.account_status }}">{{ c.account_status.replace('_',' ') }}</span></td>
+</tr>
+{% else %}<tr><td colspan="8" class="empty">No contractors yet. They fill in as permit detail pages are scraped.</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+{% endblock %}

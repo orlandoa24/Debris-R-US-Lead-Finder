@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}Lead Finder{% endblock %} · {{ cfg.business.name }}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/"><span class="logo">▣</span> {{ cfg.business.name }} <small>Lead Finder</small></a>
+  <nav>
+    <a href="/" class="{{ 'on' if request.url.path == '/' }}">Dashboard</a>
+    <a href="/leads" class="{{ 'on' if request.url.path.startswith('/leads') }}">Leads</a>
+    <a href="/contractors" class="{{ 'on' if request.url.path.startswith('/contractors') }}">Contractors</a>
+    <a href="/fleet" class="{{ 'on' if request.url.path.startswith('/fleet') }}">Fleet</a>
+    <a href="/quote" class="{{ 'on' if request.url.path.startswith('/quote') }}">Quote</a>
+    <a href="/import" class="{{ 'on' if request.url.path.startswith('/import') }}">Import</a>
+    <a href="/runs" class="{{ 'on' if request.url.path.startswith('/runs') }}">Sources{% if scrape.running %} <span class="pulse">●</span>{% endif %}</a>
+  </nav>
+</header>
+<main>
+{% block content %}{% endblock %}
+</main>
+<footer>Public permit data from county & city portals. Estimates are rules of thumb; confirm on the call.</footer>
+<script>
+document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click', () => {
+  const t = document.getElementById(b.dataset.copy).innerText;
+  navigator.clipboard.writeText(t).then(() => { const o = b.innerText; b.innerText = 'Copied ✓'; setTimeout(() => b.innerText = o, 1500); });
+}));
+</script>
+</body>
+</html>

@@ -1,0 +1,111 @@
+from datetime import date
+
+import pytest
+
+from debris_leads.classify import classify_categories, classify_stage
+from debris_leads.estimate import estimate, quote, roof_material, roof_squares
+from debris_leads.geo import extract_zip, road_miles_from_yard
+
+
+@pytest.mark.parametrize("rt,desc,expected", [
+    ("Roof Standard", "REROOF 25 SQUARE ROOF USING GAF SHINGLES", ["roof"]),
+    ("Residential", "Master Bathroom Remodel", ["bathroom", "remodel"]),
+    ("Residential", "INSTALL KITCHEN CABINETS, MOVING WASHER, DEMO NON LOAD BEARING WALL", ["kitchen"]),
+    ("Residential Alteration/Addition", "CONSTRUCT A 220 SF BATH ADDITION", ["addition", "bathroom"]),
+    ("Residential Demo", "Demolition of the detached garage", ["demolition"]),
+    ("Residential Alteration/Addition", "Replace existing front bay window", []),
+    ("Residential Electrical Express", "replace panel", []),
+    ("AC Change Out Residential Express", "change out condenser", []),
+    ("Re-Review", "Replace shingle roof with metal", []),
+    ("Residential New", "New SFR 2 story 3 bedrooms 2 bath", ["new_construction"]),
+    ("Commercial Multi-Family", "Change out like for like. hurricane straps", []),
+    ("Building/Zoning Permit / Construction Permit", "Interior remodel", ["remodel"]),
+])
+def test_categories(rt, desc, expected):
+    assert classify_categories(rt, desc) == expected
+
+
+def test_work_type_field_drives_category():
+    assert "alteration" in classify_categories("Construction Permit", "Interior changes", "",
+                                               "ALTERATIONS/REPAIRS - RESIDENTIAL")
+
+
+def test_light_jobs_are_flagged():
+    cats = classify_categories("Construction Permit", "Pergola with electric", "", "ALTERATIONS/REPAIRS - RESIDENTIAL")
+    assert "_light" in cats
+
+
+@pytest.mark.parametrize("status,stage", [
+    ("Pre-Acceptance Review", "pre_submittal"),
+    ("Awaiting Required Documents", "pre_submittal"),
+    ("New", "pre_submittal"),
+    ("Pending Pre-Pay", "pre_submittal"),
+    ("Pending Plan Review", "in_review"),
+    ("Revisions Required", "in_review"),
+    ("Plan Disapproved", "in_review"),
+    ("Payment Received", "in_review"),
+    ("Ready to Issue", "ready_to_issue"),
+    ("Payment Due", "ready_to_issue"),
+    ("Pending Commencement Notice", "ready_to_issue"),
+    ("Permit Issued", "issued"),
+    ("Pending Inspection", "issued"),
+    ("Permit Extension Approved", "issued"),
+    ("Closed-CC Issued", "closed"),
+    ("Canceled", "closed"),
+    ("Withdrawn", "closed"),
+    ("Pending Closure", "closed"),
+])
+def test_stages(status, stage):
+    assert classify_stage(status) == stage
+
+
+def test_temp_record_is_pre_submittal():
+    assert classify_stage("", "26TMP-093010") == "pre_submittal"
+    assert classify_stage("", "BLD2612-0001") == "unknown"
+
+
+def test_roof_squares_parsing():
+    assert roof_squares("REROOF 25 SQUARE ROOF", None)[0] == 25
+    assert roof_squares("Exposed Fastener Metal 17sq Roofnado", None)[0] == 17
+    assert roof_squares("2500 SQ FT reroof", None)[0] == 25
+    assert roof_squares("reroof", 13000)[0] == 20  # value / $650
+    assert roof_material("Tile Roof Replacement") == "tile"
+    assert roof_material("5v metal roof") == "metal"
+    assert roof_material("modified bitumen") == "flat"
+
+
+def test_roof_estimate_and_price(cfg):
+    e = estimate(["roof"], "REROOF 25 SQUARE ROOF USING GAF SHINGLES", 17800, cfg["pricing"])
+    assert e.size == 20 and e.hauls == 1
+    # 25 sq × 250 lb = 3.1 t → 1.5 billable extra tons on a 20 (2 t included)
+    assert e.quote == 450 + 1.5 * 85
+
+
+def test_tile_roof_needs_multiple_hauls(cfg):
+    e = estimate(["roof"], "Tile roof replacement 30 squares", None, cfg["pricing"])
+    assert e.hauls >= 3
+    assert any("Tile" in n for n in e.notes)
+
+
+def test_bathroom_is_a_ten(cfg):
+    e = estimate(["bathroom"], "Master bathroom remodel", 25000, cfg["pricing"])
+    assert e.size == 10 and e.quote == 350
+
+
+def test_addition_is_a_thirty_with_extra_days(cfg):
+    e = estimate(["addition"], "Room addition", 90000, cfg["pricing"])
+    assert e.size == 30
+    assert e.days == 21
+    assert e.quote > 550
+
+
+def test_quote_calculator(cfg):
+    q = quote(30, 4.5, 10, cfg["pricing"])
+    assert q["total"] == 550 + 1.5 * 85 + 3 * 15
+
+
+def test_geo():
+    assert extract_zip("12006 TEXOMA CT PARRISH 34219") == "34219"
+    assert extract_zip("219 10TH Ave W, BRADENTON FL 34205-1234") == "34205"
+    d = road_miles_from_yard("34285", 27.3364, -82.5307)
+    assert 15 < d < 25

@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Quote{% endblock %}
+{% block content %}
+<h1>Quick quote</h1>
+<div class="grid2">
+<section class="card">
+<form method="get" class="stack" id="qf">
+  <label>Dumpster <select name="size">{% for s, spec in cfg.pricing.sizes.items() %}<option value="{{ s }}" {{ 'selected' if s == size }}>{{ s }}-yard: ${{ spec.price }} incl. {{ spec.included_tons }} ton{{ 's' if spec.included_tons > 1 }}</option>{% endfor %}</select></label>
+  <label>Estimated tons <input type="number" step="0.5" min="0" name="tons" value="{{ tons }}"></label>
+  <label>Rental days <input type="number" min="1" name="days" value="{{ days }}"></label>
+  <button class="btn">Calculate</button>
+</form>
+</section>
+<section class="card">
+{% if result %}
+  <div class="rec-big">{{ result.total|money }}</div>
+  <ul>
+    <li>{{ result.size }}-yard base (drop-off, pickup, {{ cfg.pricing.included_days }} days, {{ cfg.pricing.sizes[result.size].included_tons }} t): {{ result.base|money }}</li>
+    {% if result.extra_tons %}<li>{{ result.extra_tons }} extra ton(s) × ${{ cfg.pricing.extra_ton }} = {{ (result.extra_tons * cfg.pricing.extra_ton)|money }}</li>{% endif %}
+    {% if result.extra_days %}<li>{{ result.extra_days }} extra day(s) × ${{ cfg.pricing.extra_day }} = {{ (result.extra_days * cfg.pricing.extra_day)|money }}</li>{% endif %}
+  </ul>
+{% endif %}
+<h3>Rules of thumb</h3>
+<ul class="small">
+  <li>Shingle tear-off: ~250 lb and ~0.6 yd³ per square (100 sq ft). A 25-square roof ≈ 3 tons → 20-yard + 1 extra ton.</li>
+  <li>Tile roof: ~950 lb per square. Heavy: split into multiple hauls.</li>
+  <li>Metal roof: light (~120 lb/sq) but bulky.</li>
+  <li>Kitchen tear-out: 10–20 yard, 1–3 tons. Bathroom: 10-yard, ~1 ton.</li>
+  <li>Addition / whole-house remodel: 30-yard, often 2+ hauls.</li>
+</ul>
+</section>
+</div>
+{% endblock %}

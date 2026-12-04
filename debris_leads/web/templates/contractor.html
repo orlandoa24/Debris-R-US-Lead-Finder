@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% from "_macros.html" import lead_table, phone %}
+{% block title %}{{ c.name if c else key }}{% endblock %}
+{% block content %}
+<p><a href="/contractors">← Contractors</a></p>
+<h1>{{ c.name if c else key }}</h1>
+<div class="grid2">
+<section class="card">
+  {% if c %}
+  <dl>
+    <dt>Contact</dt><dd>{{ c.contact }}</dd>
+    <dt>Phone</dt><dd>{{ phone(c.phone) }}</dd>
+    <dt>Email</dt><dd>{% if c.email %}<a href="mailto:{{ c.email }}">{{ c.email }}</a>{% endif %}</dd>
+    <dt>License</dt><dd>{{ c.license }}</dd>
+    <dt>Permits seen</dt><dd>{{ c.permits }} ({{ c.active_leads }} active)</dd>
+    <dt>Works in</dt><dd>{{ c.sources|join(', ') }}</dd>
+  </dl>
+  {% endif %}
+  <p class="muted small">Pitch idea: "You've got {{ c.active_leads if c else 'a few' }} jobs in permitting right now. Set up an account with us:
+  priority drops, one invoice a month, and we'll have a can waiting the day each permit issues."</p>
+</section>
+<section class="card">
+  <h2>Account</h2>
+  <form method="post" action="/contractors/{{ urlquote(key) }}" class="stack">
+    <input type="hidden" name="display_name" value="{{ c.name if c else key }}">
+    <label>Status <select name="account_status">
+      {% for s in ['prospect','contacted','customer','do_not_call'] %}<option value="{{ s }}" {{ 'selected' if note.get('account_status') == s }}>{{ s.replace('_',' ') }}</option>{% endfor %}
+    </select></label>
+    <label>Best phone <input name="phone" value="{{ note.get('phone') or '' }}" placeholder="override phone"></label>
+    <label>Notes <textarea name="notes" rows="5">{{ note.get('notes') or '' }}</textarea></label>
+    <button class="btn">Save</button>
+  </form>
+</section>
+</div>
+<section class="card"><h2>Permits</h2>{{ lead_table(permits) }}</section>
+{% endblock %}

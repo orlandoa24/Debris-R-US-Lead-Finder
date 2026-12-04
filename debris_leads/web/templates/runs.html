@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Sources{% endblock %}
+{% block content %}
+<h1>Sources {% if scrape.running %}<small class="pulse">scraping now… refresh in a few minutes</small>{% endif %}</h1>
+<section class="card">
+<div class="tablewrap">
+<table>
+<thead><tr><th>Portal</th><th>Type</th><th>Enabled</th><th>Last run</th><th>Active leads</th><th></th></tr></thead>
+<tbody>
+{% for h in health %}
+<tr>
+  <td><b>{{ h.label }}</b><div class="muted small">{{ h.key }}</div></td>
+  <td>{{ h.kind }}</td>
+  <td>{{ 'yes' if h.enabled else 'no' }}</td>
+  <td>{% if h.last %}<span class="{{ 'ok' if h.last.ok else 'bad' }}">{{ '✓' if h.last.ok else '✗' }}</span> {{ h.last.finished.replace('T',' ') if h.last.finished }} · {{ h.last.fetched }} fetched
+      {% if h.last.message %}<div class="small {{ '' if h.last.ok else 'bad' }}">{{ h.last.message|short(200) }}</div>{% endif %}{% else %}<span class="muted">never</span>{% endif %}</td>
+  <td>{{ h.active_leads }}</td>
+  <td><form method="post" action="/runs/start"><input type="hidden" name="source" value="{{ h.key }}"><button class="btn small" {{ 'disabled' if scrape.running }}>Run</button></form></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+<div class="row-form">
+  <form method="post" action="/runs/start"><button class="btn" {{ 'disabled' if scrape.running }}>Scrape all enabled</button></form>
+  <form method="post" action="/rescore"><button class="btn ghost">Re-score everything</button></form>
+  <form method="post" action="/storm/refresh"><button class="btn ghost">Refresh weather alerts</button></form>
+</div>
+<p class="muted small">Settings live in <code>{{ config_file }}</code>. Edit it (pricing, service-area ZIPs, job types, portals) and click "Re-score everything".</p>
+</section>
+
+<section class="card">
+<h2>Run history</h2>
+<div class="tablewrap">
+<table class="small">
+<thead><tr><th>Source</th><th>Started</th><th>Finished</th><th>OK</th><th>Fetched</th><th>New leads</th><th>Changed</th><th>Notes</th></tr></thead>
+<tbody>
+{% for r in runs %}
+<tr><td>{{ r.source }}</td><td>{{ r.started.replace('T',' ') }}</td><td>{{ (r.finished or '').replace('T',' ') }}</td><td class="{{ 'ok' if r.ok else 'bad' }}">{{ '✓' if r.ok else '✗' }}</td>
+<td>{{ r.fetched }}</td><td>{{ r.new_leads }}</td><td>{{ r.updated }}</td><td>{{ r.message|short(140) }}</td></tr>
+{% else %}<tr><td colspan="8" class="empty">No runs yet.</td></tr>{% endfor %}
+</tbody>
+</table>
+</div>
+</section>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% macro cats(p) -%}
+{% for c in p.category_list %}<span class="tag t-{{ c }}">{{ CATEGORY_LABELS.get(c, c) }}</span>{% endfor %}
+{%- endmacro %}
+
+{% macro stage(p) -%}
+<span class="stage s-{{ p.stage }}" title="{{ p.status_raw }}">{{ STAGE_LABELS.get(p.stage, p.stage) }}</span>
+{%- endmacro %}
+
+{% macro score(p) -%}
+<span class="score {{ 'hot' if p.score >= 70 else 'warm' if p.score >= 50 else 'cool' }}">{{ p.score }}</span>
+{%- endmacro %}
+
+{% macro rec(p) -%}
+{% if p.est_size %}<b>{{ p.est_size }}yd</b>{% if p.est_hauls and p.est_hauls > 1 %} ×{{ p.est_hauls }}{% endif %}<br><span class="muted">{{ p.est_quote|money }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro phone(num) -%}
+{% if num %}<a href="tel:{{ num|replace('(', '')|replace(')', '')|replace(' ', '')|replace('-', '') }}">{{ num }}</a>{% endif %}
+{%- endmacro %}
+
+{% macro lead_table(rows, show_crm=True, next='/leads') -%}
+<div class="tablewrap">
+<table class="leads">
+<thead><tr><th>Score</th><th>Job</th><th>Stage</th><th>Address</th><th>Contractor</th><th>Value</th><th>Rec.</th><th>Applied</th>{% if show_crm %}<th>CRM</th>{% endif %}</tr></thead>
+<tbody>
+{% for p in rows %}
+<tr class="crm-{{ p.crm_status }}">
+  <td>{{ score(p) }}</td>
+  <td>{{ cats(p) }}<div class="desc"><a href="/leads/{{ p.id }}">{{ p.description|short(90) or p.record_type }}</a></div></td>
+  <td>{{ stage(p) }}<div class="muted small">{{ p.status_raw|short(34) }}</div></td>
+  <td>{{ p.address|short(42) }}<div class="muted small">{{ p.jurisdiction|short(30) }}{% if p.distance_mi %} · {{ p.distance_mi|round|int }} mi{% endif %}</div></td>
+  <td>{{ p.contractor_display|short(34) }}<div class="small">{{ phone(p.contractor_phone) }}</div></td>
+  <td>{{ p.job_value|money }}</td>
+  <td>{{ rec(p) }}</td>
+  <td class="nowrap">{{ p.applied_date or '' }}</td>
+  {% if show_crm %}<td>
+    <form method="post" action="/leads/{{ p.id }}/quick" class="inline">
+      <input type="hidden" name="next" value="{{ next }}">
+      <select name="crm_status" onchange="this.form.submit()">
+        {% for s in CRM_STATUSES %}<option value="{{ s }}" {{ 'selected' if s == p.crm_status }}>{{ s.replace('_',' ') }}</option>{% endfor %}
+      </select>
+    </form>
+  </td>{% endif %}
+</tr>
+{% else %}
+<tr><td colspan="9" class="empty">No leads match. Try widening the filters, or run a scrape from <a href="/runs">Sources</a>.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{%- endmacro %}

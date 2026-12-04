@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cats, stage, score, phone, lead_table %}
+{% block title %}{{ p.address }}{% endblock %}
+{% block content %}
+<p><a href="/leads">← Leads</a></p>
+<h1>{{ score(p) }} {{ p.address or p.record_id }} <small>{{ p.jurisdiction }}</small></h1>
+<p>{{ cats(p) }} {{ stage(p) }} <span class="muted">Status on portal: <b>{{ p.status_raw or '(blank: application started, not submitted)' }}</b> · {{ p.record_type }} · #{{ p.record_id }}
+{% if p.detail_url %} · <a href="{{ p.detail_url }}" target="_blank" rel="noopener">open on portal ↗</a>{% endif %}</span></p>
+
+<div class="grid2">
+<section class="card">
+  <h2>The job</h2>
+  <p class="desc-full">{{ p.description or '(no description yet)' }}</p>
+  <dl>
+    <dt>Applied</dt><dd>{{ p.applied_date or '?' }}</dd>
+    {% if p.work_type %}<dt>Work type</dt><dd>{{ p.work_type }}</dd>{% endif %}
+    <dt>Job value</dt><dd>{{ p.job_value|money or '—' }}</dd>
+    <dt>Distance</dt><dd>{% if p.distance_mi %}~{{ p.distance_mi }} mi from yard{% else %}?{% endif %} {% if not p.in_area %}<b class="bad">outside service area</b>{% endif %}</dd>
+    {% if p.review_steps %}<dt>Review steps</dt><dd>{{ p.review_steps }}</dd>{% endif %}
+    {% if p.owner_name %}<dt>Owner</dt><dd>{{ p.owner_name }} {{ phone(p.owner_phone) }}</dd>{% endif %}
+  </dl>
+  <h3>Who to call</h3>
+  {% if p.contractor_display %}
+  <p><b><a href="/contractors/{{ urlquote(p.contractor_key) }}">{{ p.contractor_company or p.contractor_name }}</a></b>{% if p.contractor_company and p.contractor_name %}, {{ p.contractor_name }}{% endif %}<br>
+    {{ phone(p.contractor_phone) }} {% if p.contractor_email %}· <a href="mailto:{{ p.contractor_email }}">{{ p.contractor_email }}</a>{% endif %}<br>
+    <span class="muted small">{{ p.contractor_license }}</span></p>
+  {% else %}<p class="muted">Contractor not listed yet. Check the portal link, or the owner if shown.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Recommendation & quote</h2>
+  {% if p.est_size %}
+  <div class="rec-big">{{ p.est_size }}-yard{% if p.est_hauls > 1 %} × {{ p.est_hauls }} hauls{% endif %} · <b>{{ p.est_quote|money }}</b></div>
+  <p class="muted">≈ {{ p.est_tons }} tons over ~{{ p.est_days }} days</p>
+  <ul class="small">{% for l in p.est_breakdown.lines %}<li>{{ l }}</li>{% endfor %}</ul>
+  {% for n in p.est_breakdown.notes %}<p class="warn small">{{ n }}</p>{% endfor %}
+  {% else %}<p class="muted">Not a dumpster-type job by our rules.</p>{% endif %}
+  <h3>Why this score</h3>
+  <ul class="small">{% for w in p.score_why %}<li>{{ w }}</li>{% endfor %}</ul>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card">
+  <h2>CRM</h2>
+  <form method="post" action="/leads/{{ p.id }}/crm" class="stack">
+    <label>Status <select name="crm_status">{% for s in CRM_STATUSES %}<option value="{{ s }}" {{ 'selected' if s == p.crm_status }}>{{ s.replace('_',' ') }}</option>{% endfor %}</select></label>
+    <label>Follow up on <input type="date" name="follow_up" value="{{ p.follow_up or '' }}"></label>
+    <label>Notes <textarea name="crm_notes" rows="4">{{ p.crm_notes or '' }}</textarea></label>
+    <button class="btn">Save</button>
+  </form>
+  <h3>Won it? Book the can</h3>
+  <form method="post" action="/leads/{{ p.id }}/book" class="stack">
+    <label>Size <select name="size">{% for s in cfg.fleet %}<option value="{{ s }}" {{ 'selected' if s == p.est_size }}>{{ s }}-yard</option>{% endfor %}</select></label>
+    <label>Drop date <input type="date" name="drop_date"></label>
+    <label>Pickup date <input type="date" name="pickup_date"></label>
+    <label>Price <input type="number" step="0.01" name="price" value="{{ p.est_quote or '' }}"></label>
+    <button class="btn">Create booking</button>
+  </form>
+  {% if bookings %}<ul class="small">{% for b in bookings %}<li>{{ b.size }}yd · {{ b.drop_date }} → {{ b.pickup_date }} · {{ b.status }}</li>{% endfor %}</ul>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Scripts</h2>
+  {% if scripts %}
+  {% for key, title in [('call','Phone script'),('sms','Text message'),('email','Email')] %}
+  <div class="script">
+    <div class="script-h"><b>{{ title }}</b> <button type="button" class="btn small ghost" data-copy="sc-{{ key }}">Copy</button>
+    {% if key == 'sms' and p.contractor_phone %}<a class="btn small ghost" href="sms:{{ p.contractor_phone|replace('(', '')|replace(')', '')|replace(' ', '')|replace('-', '') }}?&body={{ quote_plus(scripts.sms) }}">Open in Messages</a>{% endif %}
+    {% if key == 'email' and p.contractor_email %}<a class="btn small ghost" href="mailto:{{ p.contractor_email }}?subject={{ quote_plus(scripts.email.split('\n')[0][9:]) }}&body={{ quote_plus(scripts.email.split('\n',2)[2]) }}">Open in Mail</a>{% endif %}
+    </div>
+    <pre id="sc-{{ key }}">{{ scripts[key] }}</pre>
+  </div>
+  {% endfor %}
+  {% endif %}
+</section>
+</div>
+
+{% if events %}
+<section class="card"><h2>History</h2><ul class="small">
+{% for e in events %}<li>{{ e.ts.replace('T',' ') }}: {% if e.kind == 'new_lead' %}found as new lead ({{ e.new_status or 'blank' }}){% else %}{{ e.old_status }} → <b>{{ e.new_status }}</b>{% endif %}</li>{% endfor %}
+</ul></section>
+{% endif %}
+
+{% if others %}
+<section class="card"><h2>Other permits by this contractor</h2>{{ lead_table(others, show_crm=False) }}</section>
+{% endif %}
+{% endblock %}

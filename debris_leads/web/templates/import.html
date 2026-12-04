@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<h1>Import permits from a CSV</h1>
+{% if msg %}<div class="banner info">{{ msg }}</div>{% endif %}
+<div class="grid2">
+<section class="card">
+<form method="post" action="/import" enctype="multipart/form-data" class="stack">
+  <label>CSV file <input type="file" name="file" accept=".csv,text/csv" required></label>
+  <label>Source key <input name="source" placeholder="e.g. city_of_palmetto" required></label>
+  <label>Jurisdiction name <input name="label" placeholder="e.g. City of Palmetto"></label>
+  <button class="btn">Import</button>
+</form>
+</section>
+<section class="card">
+<h3>When to use this</h3>
+<ul class="small">
+  <li><b>City of Palmetto</b> (BS&A Online) and <b>City of Venice</b> (eTRAKiT) don't offer an open "search by date" without an account. Export or request a list and drop it here.</li>
+  <li><b>Public records requests</b>: ask a building department for "all residential permit applications received in the last 14 days that are not yet issued, with description, valuation, contractor and status". Florida's public records law (Ch. 119) requires them to provide it.</li>
+  <li>Any spreadsheet with a permit/record number column works. Common headers (Status, Address, Description, Valuation, Contractor, Phone…) are matched automatically.</li>
+  <li>Use the <b>same source key</b> each time so status changes update existing leads instead of duplicating them.</li>
+</ul>
+</section>
+</div>
+{% endblock %}

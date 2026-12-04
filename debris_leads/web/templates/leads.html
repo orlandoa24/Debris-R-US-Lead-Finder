@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "_macros.html" import lead_table %}
+{% block title %}Leads{% endblock %}
+{% block content %}
+<h1>Leads <small>{{ rows|length }} shown</small></h1>
+<form class="filters" method="get">
+  <input type="search" name="q" value="{{ f.q }}" placeholder="Search address, contractor, permit #…">
+  <select name="category"><option value="">All job types</option>
+    {% for k, v in CATEGORY_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if f.category == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="stage"><option value="">All stages</option>
+    {% for k, v in STAGE_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if f.stage == k }}>{{ v }}</option>{% endfor %}</select>
+  <select name="source"><option value="">All portals</option>
+    {% for k, s in sources.items() %}<option value="{{ k }}" {{ 'selected' if f.source == k }}>{{ s.label }}</option>{% endfor %}</select>
+  <select name="crm"><option value="">Any CRM status</option>
+    {% for s in CRM_STATUSES %}<option value="{{ s }}" {{ 'selected' if f.crm == s }}>{{ s.replace('_',' ') }}</option>{% endfor %}</select>
+  <label>Min score <input type="number" name="min_score" value="{{ f.min_score }}" min="0" max="100" style="width:4.5em"></label>
+  <select name="sort">
+    {% for k, v in [('score','Best score'),('newest','Newest'),('value','Job value'),('quote','Est. rental $'),('distance','Closest'),('follow_up','Follow-up date')] %}
+    <option value="{{ k }}" {{ 'selected' if f.sort == k }}>{{ v }}</option>{% endfor %}
+  </select>
+  <label><input type="checkbox" name="all" value="1" {{ 'checked' if f.all }}> include issued/closed</label>
+  <button class="btn">Filter</button>
+  <a class="btn ghost" href="/leads.csv?{{ qs }}">Export CSV</a>
+</form>
+{{ lead_table(rows, next=request.url.path ~ ('?' ~ qs if qs else '')) }}
+{% endblock %}

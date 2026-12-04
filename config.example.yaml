@@ -1,0 +1,157 @@
+# Debris R Us Lead Finder: configuration
+# Copy this file to config.yaml and edit it. config.yaml wins if both exist.
+# Secrets (portal logins, SMTP password) go in environment variables, NOT here.
+
+business:
+  name: "Debris R Us"
+  phone: "(941) 555-0100"          # <- put your real number here; used in call/text/email scripts
+  email: "dispatch@example.com"
+  # Your yard / home base. Distances in the dashboard are measured from here.
+  yard_lat: 27.3364
+  yard_lon: -82.5307
+  trucks: 2
+
+# Pricing. Each size includes a ton allowance, 7 days, drop-off and pickup.
+pricing:
+  extra_ton: 85
+  extra_day: 15
+  included_days: 7
+  sizes:
+    10: {price: 350, included_tons: 1}
+    20: {price: 450, included_tons: 2}
+    30: {price: 550, included_tons: 3}
+
+# Units you own. Used by the Fleet page to warn when lead demand outruns inventory.
+fleet:
+  10: 4
+  20: 15
+  30: 13
+
+# Service area: Palmetto (north) to Venice (south).
+# A lead counts as in-area if its ZIP is listed here. Edit freely.
+service_area:
+  max_miles: 35
+  zips:
+    # Manatee County
+    - "34221"   # Palmetto
+    - "34222"   # Ellenton
+    - "34219"   # Parrish (NE of Palmetto; remove if too far)
+    - "34201"   # University Park
+    - "34202"   # Lakewood Ranch
+    - "34203"
+    - "34205"
+    - "34207"
+    - "34208"
+    - "34209"
+    - "34210"
+    - "34211"   # Lakewood Ranch / East Bradenton
+    - "34212"
+    - "34215"   # Cortez
+    - "34216"   # Anna Maria
+    - "34217"   # Holmes Beach / Bradenton Beach
+    - "34228"   # Longboat Key
+    - "34243"
+    # Sarasota County
+    - "34229"   # Osprey
+    - "34231"
+    - "34232"
+    - "34233"
+    - "34234"
+    - "34235"
+    - "34236"
+    - "34237"
+    - "34238"
+    - "34239"
+    - "34240"
+    - "34241"
+    - "34242"   # Siesta Key
+    - "34272"   # Laurel
+    - "34275"   # Nokomis / North Venice
+    - "34285"   # Venice
+    - "34292"   # Venice
+    - "34293"   # Venice / South Venice
+
+# Which permit categories are leads, and how much each one is worth when scoring.
+# The first six are the ones you asked for. The "bonus" ones are extra debris generators.
+categories:
+  roof:        {enabled: true,  weight: 30}
+  addition:    {enabled: true,  weight: 28}
+  kitchen:     {enabled: true,  weight: 25}
+  remodel:     {enabled: true,  weight: 22}
+  alteration:  {enabled: true,  weight: 20}
+  bathroom:    {enabled: true,  weight: 18}
+  demolition:  {enabled: true,  weight: 30, bonus: true}
+  storm_damage: {enabled: true, weight: 26, bonus: true}
+  new_construction: {enabled: false, weight: 10, bonus: true}   # builders usually have haulers; flip on if you want them
+
+# How far back to look on each run.
+lookback_days: 30
+
+# Data sources. Each one is a public permit portal.
+sources:
+  manatee_county:
+    enabled: true
+    kind: accela
+    label: "Manatee County (unincorporated)"
+    agency: MANATEE
+    # Manatee's search has no date filter, so we search each record type and read newest-first pages.
+    record_types: ["Residential", "Roof Standard", "Residential Roof Express", "Demolition", "Commercial", "Commercial Roof Express"]
+    use_date_filter: false
+    max_pages_per_type: 40    # 20 rows/page; later runs stop as soon as they reach already-seen dates
+    details_per_run: 80
+    refresh_per_run: 40       # re-check this many older tracked leads for status changes each run
+
+  city_of_bradenton:
+    enabled: true
+    kind: accela
+    label: "City of Bradenton"
+    agency: BRADENTON
+    record_types: []          # empty = all building records in the date range
+    use_date_filter: true
+    details_per_run: 80
+    refresh_per_run: 40
+
+  sarasota_county:
+    enabled: false            # needs a free Citizen Access account; set env vars then enable
+    kind: accela
+    label: "Sarasota County (unincorporated, incl. N. Port-area unincorporated)"
+    agency: SARASOTACO
+    record_types: []
+    use_date_filter: true
+    login_user_env: SARASOTA_COUNTY_ACA_USER
+    login_password_env: SARASOTA_COUNTY_ACA_PASSWORD
+    details_per_run: 60
+
+  city_of_sarasota:
+    enabled: true
+    kind: sarasota_city
+    label: "City of Sarasota"
+    # Case types on ftgportal.sarasotafl.gov (GUIDs come from the portal's dropdown)
+    case_types:
+      "Building/Zoning Permit": "d48d2882-c01e-e211-a458-00155d021601"
+      "Building & Zoning Over the Counter Permit": "1d85e408-a63a-e911-80e1-005056844d47"
+      "Storm Damage/Hurricane Permit": "cb81a9e4-d070-f111-918e-0050568440ad"
+    reported_on: M3           # open permits applied in the last 3 months (D30 = 30 days); keeps status fresh
+    details_per_run: 150
+
+  city_of_venice:
+    enabled: false            # EXPERIMENTAL: eTRAKiT requires a free public login. See README.
+    kind: etrakit
+    label: "City of Venice"
+    base_url: "https://trakit.venicegov.com/eTRAKiT"
+    login_user_env: VENICE_ETRAKIT_USER
+    login_password_env: VENICE_ETRAKIT_PASSWORD
+
+# Storm watch: pulls National Weather Service alerts for these counties.
+storm_watch:
+  enabled: true
+  counties: ["Sarasota", "Manatee"]
+
+# Daily email digest. SMTP password comes from the env var SMTP_PASSWORD.
+digest:
+  enabled: false
+  to: ["owner@example.com"]
+  smtp_host: "smtp.gmail.com"
+  smtp_port: 587
+  smtp_user: "you@gmail.com"
+  min_score: 50
