@@ -175,11 +175,14 @@ def fleet_status(conn: sqlite3.Connection, cfg: dict) -> dict[str, Any]:
         on_rent = conn.execute("SELECT COUNT(*) FROM bookings WHERE size=? AND status='on_rent'", (s,)).fetchone()[0]
         scheduled = conn.execute("SELECT COUNT(*) FROM bookings WHERE size=? AND status='scheduled' AND drop_date<=?",
                                  (s, horizon)).fetchone()[0]
-        demand = conn.execute("SELECT COALESCE(SUM(COALESCE(est_hauls,1)),0) FROM permits WHERE is_lead=1 AND est_size=? "
-                              "AND score>=55 AND crm_status NOT IN ('lost','not_interested','won')", (s,)).fetchone()[0]
+        # "Starting soon": approved / ready-to-issue jobs, which will want a can within ~2 weeks.
+        demand = conn.execute("SELECT COUNT(*) FROM permits WHERE is_lead=1 AND est_size=? AND stage='ready_to_issue' "
+                              "AND crm_status NOT IN ('lost','not_interested','won')", (s,)).fetchone()[0]
+        pipeline_n = conn.execute("SELECT COUNT(*) FROM permits WHERE is_lead=1 AND est_size=? "
+                                  "AND crm_status NOT IN ('lost','not_interested','won')", (s,)).fetchone()[0]
         avail = total - on_rent - scheduled
         out.append({"size": s, "total": total, "on_rent": on_rent, "scheduled": scheduled, "available": avail,
-                    "hot_demand": demand, "tight": demand > max(avail, 0)})
+                    "hot_demand": demand, "pipeline": pipeline_n, "tight": demand > max(avail, 0)})
     bookings = [dict(r) for r in conn.execute(
         "SELECT b.*, p.record_id, p.primary_category FROM bookings b LEFT JOIN permits p ON p.id=b.permit_id "
         "WHERE b.status IN ('scheduled','on_rent') OR b.pickup_date>=? ORDER BY COALESCE(b.drop_date,'9999')",

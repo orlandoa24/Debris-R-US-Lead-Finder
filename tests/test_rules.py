@@ -20,6 +20,12 @@ from debris_leads.geo import extract_zip, road_miles_from_yard
     ("Residential New", "New SFR 2 story 3 bedrooms 2 bath", ["new_construction"]),
     ("Commercial Multi-Family", "Change out like for like. hurricane straps", []),
     ("Building/Zoning Permit / Construction Permit", "Interior remodel", ["remodel"]),
+    ("Residential", "Back Porch roof addition", ["addition"]),
+    ("Residential", "Remodel primary and guest bathrooms, including demolition of existing fixtures", ["bathroom", "remodel"]),
+    ("Residential", "New Build - Single-Family Home / LOT 16 HILLWOOD EXPANSION", ["new_construction"]),
+    ("Commercial", "New commercial building plumbing, mechanical, electrical, roofing", ["new_construction"]),
+    ("Residential", "Add 900 sq ft to existing house, 250 sq ft will be new bathroom", ["addition", "bathroom"]),
+    ("Demolition", "Complete demolition and removal of existing single family residence", ["demolition"]),
 ])
 def test_categories(rt, desc, expected):
     assert classify_categories(rt, desc) == expected

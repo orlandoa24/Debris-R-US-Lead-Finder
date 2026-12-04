@@ -38,11 +38,11 @@
 </section>
 
 <section class="card">
-  <h2>🚛 Fleet <small>available now vs. hot-lead demand</small></h2>
+  <h2>🚛 Fleet <small>available now vs. jobs about to start</small></h2>
   <table class="fleet-mini">
-    <tr><th>Size</th><th>Owned</th><th>Out / booked</th><th>Available</th><th>Hot leads want</th></tr>
+    <tr><th>Size</th><th>Owned</th><th>Out / booked</th><th>Available</th><th>Starting soon</th><th>In pipeline</th></tr>
     {% for s in fleet.sizes %}
-    <tr class="{{ 'tight' if s.tight }}"><td><b>{{ s.size }}-yd</b></td><td>{{ s.total }}</td><td>{{ s.on_rent + s.scheduled }}</td><td>{{ s.available }}</td><td>{{ s.hot_demand }}{% if s.tight %} ⚠{% endif %}</td></tr>
+    <tr class="{{ 'tight' if s.tight }}"><td><b>{{ s.size }}-yd</b></td><td>{{ s.total }}</td><td>{{ s.on_rent + s.scheduled }}</td><td>{{ s.available }}</td><td>{{ s.hot_demand }}{% if s.tight %} ⚠{% endif %}</td><td class="muted">{{ s.pipeline }}</td></tr>
     {% endfor %}
   </table>
   {% if fleet.overdue %}<p class="warn">{{ fleet.overdue|length }} rental(s) past pickup date. <a href="/fleet">Review</a> (extra days are ${{ cfg.pricing.extra_day }}/day).</p>{% endif %}

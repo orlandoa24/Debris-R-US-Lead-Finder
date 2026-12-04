@@ -26,7 +26,7 @@
 {% for p in rows %}
 <tr class="crm-{{ p.crm_status }}">
   <td>{{ score(p) }}</td>
-  <td>{{ cats(p) }}<div class="desc"><a href="/leads/{{ p.id }}">{{ p.description|short(90) or p.record_type }}</a></div></td>
+  <td>{{ cats(p) }}<div class="desc"><a href="/leads/{{ p.id }}">{{ p.description|clean|short(90) or p.record_type }}</a></div></td>
   <td>{{ stage(p) }}<div class="muted small">{{ p.status_raw|short(34) }}</div></td>
   <td>{{ p.address|short(42) }}<div class="muted small">{{ p.jurisdiction|short(30) }}{% if p.distance_mi %} · {{ p.distance_mi|round|int }} mi{% endif %}</div></td>
   <td>{{ p.contractor_display|short(34) }}<div class="small">{{ phone(p.contractor_phone) }}</div></td>

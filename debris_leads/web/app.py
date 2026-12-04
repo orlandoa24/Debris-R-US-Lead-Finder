@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import re
 import csv
 import io
 import os
@@ -35,6 +36,14 @@ templates.env.globals.update(STAGE_LABELS=STAGE_LABELS, CATEGORY_LABELS=CATEGORY
                              CRM_STATUSES=queries.CRM_STATUSES, quote_plus=quote_plus, urlquote=quote,
                              today=date.today)
 templates.env.filters["money"] = lambda v: f"${v:,.0f}" if v not in (None, "") else ""
+def _clean(s: str | None) -> str:
+    """Strip portal bookkeeping (e.g. '**PP/PR XYZ**', 'NCRQD:', 'FLOOD:') from descriptions for display."""
+    s = re.sub(r"\*\*[^*]{0,60}\*\*", " ", s or "")
+    s = re.sub(r"\b(NCRQD|FLOOD|PP/PR|PP)\s*:", " ", s)
+    return re.sub(r"\s{2,}", " ", s).strip(" -/;")
+
+
+templates.env.filters["clean"] = _clean
 templates.env.filters["short"] = lambda s, n=120: (s[: n - 1] + "…") if s and len(s) > n else (s or "")
 
 _scrape_state: dict = {"running": False, "last": None, "results": []}

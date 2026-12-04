@@ -114,7 +114,7 @@ sources:
   sarasota_county:
     enabled: false            # needs a free Citizen Access account; set env vars then enable
     kind: accela
-    label: "Sarasota County (unincorporated, incl. N. Port-area unincorporated)"
+    label: "Sarasota County (unincorporated)"
     agency: SARASOTACO
     record_types: []
     use_date_filter: true

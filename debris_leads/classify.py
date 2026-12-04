@@ -32,16 +32,19 @@ TRADE_ONLY = re.compile(
 
 CATEGORY_PATTERNS: dict[str, re.Pattern[str]] = {
     "demolition": re.compile(
-        r"\bdemolition\b|\bdemolish|\btotal demo\b|\bdemo(?:lish)? (?:of )?(?:the )?(?:existing )?"
-        r"(?:house|home|sfr|residence|structure|building|mobile home|garage|shed|duplex)\b|"
-        r"\b(?:residential|commercial) demo\b|^demo\b",
+        r"\b(?:complete|total|entire|full)\s+(?:demolition|demo|tear[- ]?down)\b|\bdemolish|\btear[- ]?down\b|"
+        r"\bdemo(?:lition)?\s+(?:and\s+(?:removal|disposal)\s+)?(?:of\s+)?(?:the\s+|an?\s+)?(?:existing\s+)?"
+        r"(?:[\w-]+\s+){0,2}(?:house|home|sfr|residence|structure|building|mobile home|trailer|garage|shed|"
+        r"duplex|single[- ]family|lanai|carport|pool enclosure)\b|^\W*demo(?:lition)?\b",
         re.I,
     ),
     "addition": re.compile(
         r"\baddition\b|\badd(?:ing)? (?:a |an |new )?(?:\d+ ?(?:sf|sq\.? ?ft)\s+)?(?:room|bedroom|bathroom|"
         r"garage|lanai|master suite|suite|second story|2nd story|story|sunroom|in-law)|"
-        r"\bexpan(?:d|sion)\b|\benclose (?:lanai|porch|garage|patio)|\bgarage conversion\b|"
-        r"\bconvert(?:ing)? (?:the )?(?:garage|lanai|porch)",
+        r"\badd(?:ing)?\s+(?:approx\.?\s*)?[\d,]{3,}\s*(?:sq|sf|square)|"
+        r"\bexpand(?:ing)? (?:the )?(?:existing )?(?:kitchen|living|home|house|master|garage|room|footprint)|"
+        r"\benclose (?:the )?(?:existing )?(?:lanai|porch|garage|patio)|\bgarage conversion\b|"
+        r"\bconvert(?:ing)? (?:the )?(?:existing )?(?:garage|lanai|porch|carport)",
         re.I,
     ),
     "roof": re.compile(
@@ -68,7 +71,9 @@ CATEGORY_PATTERNS: dict[str, re.Pattern[str]] = {
     ),
     "new_construction": re.compile(
         r"\bnew (?:sfr|single[- ]family|residence|home|construction|townhome|townhouse|duplex|"
-        r"building|metal building|villa)|\bconstruct(?:ion of)? (?:a )?new\b|\bnew single family",
+        r"building|metal building|villa|commercial building|build\b)|\bconstruct(?:ion of)? (?:a |an )?new\b|"
+        r"\bnew single family|\bnew construction of|\bconstruction of an? (?:approximately )?[\d,]+[- ]square[- ]f(?:oo|ee)t\b|"
+        r"\bpre-?engineered (?:metal )?building",
         re.I,
     ),
 }
@@ -113,12 +118,17 @@ def classify_categories(record_type: str = "", description: str = "", project_na
             found.add("roof")
     if description and TRADE_ONLY.search(description) and found <= {"alteration", "remodel"}:
         return []
+    # "Porch roof addition", "roof over lanai": new roof framing, not a tear-off.
+    if "roof" in found and "addition" in found and not re.search(r"re-?roof|tear[- ]?off|replace (?:the )?(?:existing )?roof|roof replacement", text, re.I):
+        found.discard("roof")
     # A kitchen/bath job doesn't need an extra generic "alteration/remodel" label.
     if found & {"kitchen", "bathroom", "addition"}:
         found.discard("alteration")
     if "new_construction" in found:
         # Kitchens/baths in a new house are part of the build, not separate tear-outs.
         found -= {"kitchen", "bathroom", "remodel", "alteration", "addition"}
+        if not re.search(r"re-?roof|tear[- ]?off|replace", text, re.I):
+            found.discard("roof")
     # Pergolas, decks, screen rooms etc. labelled "alteration" with nothing to tear out
     if found == {"alteration"} and re.search(
         r"\b(pergola|deck|screen (room|enclosure)|carport|pavers?|shed|gazebo|dock|boat ?lift|seawall)\b",

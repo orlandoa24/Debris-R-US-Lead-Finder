@@ -134,7 +134,7 @@ def parse_detail_text(text: str) -> dict[str, Any]:
     d: dict[str, Any] = {}
     d["status"] = _field(lines, "Record Status")
     loc = _between(lines, "Work Location", ("Record Details", "*"))
-    d["address"] = loc[0] if loc else ""
+    d["address"] = loc[0].rstrip(" *") if loc else ""
     pro_lines = _between(lines, "Licensed Professional:", ("Project Description:", "Owner:", "More Details"))
     pros = parse_professionals(pro_lines)
     d["professionals"] = pros
@@ -160,7 +160,7 @@ def parse_detail_text(text: str) -> dict[str, Any]:
         hints.append("owner-builder")
         d["owner_builder"] = True
     for lab in ("Type of Work", "Work Type", "Scope of Work", "Type of Improvement", "Square Footage",
-                "Total Square Footage", "Sq Ft", "Number of Bathrooms"):
+                "Total Square Footage", "Sq Ft"):
         v = _field(lines, lab)
         if v and len(v) < 80 and v.lower() not in ("no", "n/a"):
             hints.append(f"{lab}: {v}")
@@ -376,24 +376,22 @@ class AccelaConnector(Connector):
     def _detail_from_current_page(self, base: RawPermit | None) -> RawPermit | None:
         p = self.page
         p.wait_for_timeout(1500)
-        # Expand "More Details" first, then every collapsed section inside it (Application Info, Parcel, ...).
-        for sel in ("#lnkMoreDetail", "a[title^='Expand']"):
-            loc = p.locator(sel)
-            for i in range(min(loc.count(), 8)):
-                try:
-                    el = loc.nth(i)
-                    if (el.get_attribute("title") or "").startswith("Expand"):
-                        el.click(timeout=5000)
-                        p.wait_for_timeout(600)
-                except Exception:
-                    pass
-        more = p.locator("a:has-text('View Additional Licensed Professionals')")
-        if more.count():
-            try:
-                more.first.click(timeout=5000)
-                p.wait_for_timeout(1200)
-            except Exception:
-                pass
+        # Expand "More Details", every collapsed section inside it, and additional licensed professionals.
+        # Done in-page with JS: Playwright's click() waits on hidden links, which is very slow here.
+        expand_js = """() => {
+            const md = document.getElementById('lnkMoreDetail');
+            if (md && (md.title || '').startsWith('Expand')) md.click();
+            document.querySelectorAll("a[title^='Expand']").forEach(a => { try { a.click(); } catch (e) {} });
+            [...document.querySelectorAll('a')].filter(a => /View Additional Licensed Professionals/.test(a.textContent))
+                .forEach(a => { try { a.click(); } catch (e) {} });
+        }"""
+        try:
+            p.evaluate(expand_js)
+            p.wait_for_timeout(1200)
+            p.evaluate(expand_js)   # sections inside "More Details" only exist once it is open
+            p.wait_for_timeout(800)
+        except Exception as e:
+            log.debug("expand failed: %s", e)
         text = p.inner_text("body")
         d = parse_detail_text(text)
         m = re.search(r"Record\s+([A-Z0-9-]+)\s*:\s*\n?\s*(.+)", text)
@@ -427,6 +425,8 @@ class AccelaConnector(Connector):
         return rp
 
     def fetch_detail(self, rp: RawPermit) -> RawPermit | None:
+        if "TMP" in rp.record_id.upper() and not rp.detail_url:
+            return rp   # temporary applications have no public detail page; keep the list data
         p = self.page or self.context.new_page()
         self.page = p
         if rp.detail_url and "CapDetail.aspx" in rp.detail_url:
@@ -439,7 +439,7 @@ class AccelaConnector(Connector):
             p.fill("[id$=generalSearchForm_txtGSPermitNumber]", rp.record_id)
             p.click("[id$=btnNewSearch]")
             try:
-                p.wait_for_url(re.compile("CapDetail"), timeout=45_000)
+                p.wait_for_url(re.compile("CapDetail"), timeout=25_000)
             except Exception:
                 # Temporary (TMP) applications have no public detail page.
                 return None

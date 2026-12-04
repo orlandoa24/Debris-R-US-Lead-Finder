@@ -10,7 +10,7 @@
 <div class="grid2">
 <section class="card">
   <h2>The job</h2>
-  <p class="desc-full">{{ p.description or '(no description yet)' }}</p>
+  <p class="desc-full">{{ p.description|clean or '(no description yet)' }}</p>
   <dl>
     <dt>Applied</dt><dd>{{ p.applied_date or '?' }}</dd>
     {% if p.work_type %}<dt>Work type</dt><dd>{{ p.work_type }}</dd>{% endif %}
