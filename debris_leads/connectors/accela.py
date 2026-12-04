@@ -117,12 +117,16 @@ def _between(lines: list[str], start: str, stops: tuple[str, ...]) -> list[str]:
     return out
 
 
+# "Number of Bathrooms: 2" / "Owner Performing Work?:" — the next field, not a value for a blank one.
+_LABEL_LINE = re.compile(r"^[A-Za-z][\w /()?$#&'-]{1,48}:(\s|$)")
+
+
 def _field(lines: list[str], *labels: str) -> str:
     for i, ln in enumerate(lines):
         for lab in labels:
             if ln.rstrip(": ").lower() == lab.lower() or ln.lower().startswith(lab.lower() + ":"):
                 val = ln.split(":", 1)[1].strip() if ":" in ln else ""
-                if not val and i + 1 < len(lines):
+                if not val and i + 1 < len(lines) and not _LABEL_LINE.match(lines[i + 1]):
                     val = lines[i + 1]
                 return val
     return ""

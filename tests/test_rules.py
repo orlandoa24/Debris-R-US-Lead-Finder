@@ -25,6 +25,9 @@ from debris_leads.geo import extract_zip, road_miles_from_yard
     ("Residential", "New Build - Single-Family Home / LOT 16 HILLWOOD EXPANSION", ["new_construction"]),
     ("Commercial", "New commercial building plumbing, mechanical, electrical, roofing", ["new_construction"]),
     ("Residential", "Add 900 sq ft to existing house, 250 sq ft will be new bathroom", ["addition", "bathroom"]),
+    ("Residential", "MI Homes NCRQD: Single Family Townhome 4 of 4 Shingle Roof, Impact Glass / LOT 104",
+     ["new_construction"]),
+    ("Roof Standard", "single family residence, reroof, replace existing shingles [39 squares]", ["roof"]),
     ("Demolition", "Complete demolition and removal of existing single family residence", ["demolition"]),
 ])
 def test_categories(rt, desc, expected):

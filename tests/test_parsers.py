@@ -60,6 +60,12 @@ def test_accela_detail_picks_contractor_not_inspector():
     assert "REROOF 25 SQUARE" in d["description"]
 
 
+def test_blank_field_does_not_swallow_next_label():
+    d = parse_detail_text("Record Status:\nIn Review\nType of Work:\nAlteration\nTotal Square Footage:\n"
+                          "Number of Bathrooms: 2\n")
+    assert d["hints"] == ["Type of Work: Alteration"]
+
+
 def test_professionals_split():
     pros = parse_professionals(["A ONE a@x.com", "CO ONE", "Home Phone:", "9415550000", "General Contractor CGC1",
                                 "1)", "B TWO", "CO TWO", "Building Code Administrator BU222"])

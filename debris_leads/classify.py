@@ -118,6 +118,11 @@ def classify_categories(record_type: str = "", description: str = "", project_na
             found.add("roof")
     if description and TRADE_ONLY.search(description) and found <= {"alteration", "remodel"}:
         return []
+    # Production builders: "Single Family Townhome 3 of 4 Shingle Roof", Accela "[Type of Work: New]".
+    if (re.search(r"\bType of Work: New\b", text) or (
+            re.search(r"\bsingle[- ]family (?:townhome|townhouse|residence|home|dwelling)\b", text, re.I)
+            and not re.search(r"existing|re-?roof|addition|remodel|alteration|renovat|repair|replace", text, re.I))):
+        found.add("new_construction")
     # "Porch roof addition", "roof over lanai": new roof framing, not a tear-off.
     if "roof" in found and "addition" in found and not re.search(r"re-?roof|tear[- ]?off|replace (?:the )?(?:existing )?roof|roof replacement", text, re.I):
         found.discard("roof")
