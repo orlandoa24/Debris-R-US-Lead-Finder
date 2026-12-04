@@ -15,6 +15,7 @@ from debris_leads.geo import extract_zip, road_miles_from_yard
     ("Residential Demo", "Demolition of the detached garage", ["demolition"]),
     ("Residential Alteration/Addition", "Replace existing front bay window", []),
     ("Residential Electrical Express", "replace panel", []),
+    ("Commercial Alteration/Addition", "Void this", []),
     ("AC Change Out Residential Express", "change out condenser", []),
     ("Re-Review", "Replace shingle roof with metal", []),
     ("Residential New", "New SFR 2 story 3 bedrooms 2 bath", ["new_construction"]),
@@ -77,6 +78,8 @@ def test_roof_squares_parsing():
     assert roof_squares("REROOF 25 SQUARE ROOF", None)[0] == 25
     assert roof_squares("Exposed Fastener Metal 17sq Roofnado", None)[0] == 17
     assert roof_squares("2500 SQ FT reroof", None)[0] == 25
+    assert roof_squares("Tile Roof Replacement FL9777 SQ26 Pitch 4/12", None)[0] == 26
+    assert roof_squares("Squares: 31", None)[0] == 31
     assert roof_squares("reroof", 13000)[0] == 20  # value / $650
     assert roof_material("Tile Roof Replacement") == "tile"
     assert roof_material("5v metal roof") == "metal"

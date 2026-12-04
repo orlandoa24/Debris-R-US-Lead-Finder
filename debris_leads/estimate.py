@@ -42,11 +42,12 @@ class Estimate:
 
 _SQUARES = re.compile(
     r"(?<![\d,.])(\d{1,3}(?:\.\d+)?)\s*(?:squares?\b(?!\s*f(?:ee|oo)t)|sqs?\b(?!\.?\s*f)|sq\.(?!\s*f))", re.I)
+_SQ_PREFIX = re.compile(r"\b(?:sq|squares?)\s*[:#=]?\s*(\d{1,3}(?:\.\d+)?)\b(?!\s*(?:sq|s\.?f|f(?:ee|oo)?t|')|,\d)", re.I)
 _SQFT = re.compile(r"(\d{1,2},?\d{3}|\d{3})\s*(?:sq\.?\s*f(?:ee)?t|sf\b|square\s*f(?:ee|oo)t|sqft)", re.I)
 
 
 def roof_squares(text: str, job_value: float | None) -> tuple[float, str]:
-    m = _SQUARES.search(text or "")
+    m = _SQUARES.search(text or "") or _SQ_PREFIX.search(text or "")
     if m:
         v = float(m.group(1))
         if 3 <= v <= 400:

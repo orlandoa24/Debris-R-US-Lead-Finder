@@ -116,6 +116,8 @@ def classify_categories(record_type: str = "", description: str = "", project_na
             found.add("demolition")
         if re.search(r"roof", work_type, re.I):
             found.add("roof")
+    if re.match(r"^\W*(?:void|test|cancel(?:led)?|duplicate)\b", description or "", re.I):
+        return []
     if description and TRADE_ONLY.search(description) and found <= {"alteration", "remodel"}:
         return []
     # Production builders: "Single Family Townhome 3 of 4 Shingle Roof", Accela "[Type of Work: New]".
