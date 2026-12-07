@@ -4,6 +4,7 @@ from __future__ import annotations
 import base64
 import re
 import csv
+import json
 import io
 import os
 import secrets
@@ -74,6 +75,11 @@ def ctx(request: Request, **kw):
     return {"request": request, "cfg": cfg, "scrape": _scrape_state, **kw}
 
 
+def _bids_due_soon(conn):
+    from ..bids.store import due_soon
+    return due_soon(conn, 10)
+
+
 # ---------------------------------------------------------------------------- pages
 @app.get("/", response_class=HTMLResponse)
 def dashboard(request: Request):
@@ -88,6 +94,7 @@ def dashboard(request: Request):
             health=queries.source_health(conn, cfg),
             fleet=queries.fleet_status(conn, cfg),
             storm=db.kv_get(conn, "storm") or {},
+            bids_soon=_bids_due_soon(conn),
         )
     return templates.TemplateResponse(request, "dashboard.html", ctx(request, **data))
 
@@ -325,3 +332,139 @@ def rescore():
     with db.session() as conn:
         pipeline.rescore_all(conn, load_config())
     return RedirectResponse("/runs", status_code=303)
+
+
+# ---------------------------------------------------------------------------- bids
+from ..bids import pricing as bid_pricing  # noqa: E402
+from ..bids import store as bid_store  # noqa: E402
+from ..bids.relevance import score_bid  # noqa: E402
+
+templates.env.globals.update(BID_STATUSES=bid_store.STATUSES)
+_bid_state: dict = {"running": False, "results": []}
+
+
+@app.get("/bids", response_class=HTMLResponse)
+def bids_page(request: Request, kind: str = "", status: str = "", show: str = "open", q: str = "",
+              all: int = 0, msg: str = ""):
+    cfg = load_config()
+    with db.session() as conn:
+        rows = bid_store.list_bids(conn, kind=kind, status=status, show=show, q=q, min_relevance=0 if all else 20)
+        hidden = 0 if all else len(bid_store.list_bids(conn, kind=kind, status=status, show=show, q=q)) - len(rows)
+        data = dict(rows=rows, hidden=hidden, soon=bid_store.due_soon(conn, 10), st=bid_store.stats(conn),
+                    projects=bid_store.private_projects(conn, cfg) if kind in ("", "private") else [],
+                    builders=bid_store.builder_accounts(conn, cfg) if kind in ("", "private") else [],
+                    health=[dict(r) for r in conn.execute(
+                        "SELECT * FROM runs WHERE id IN (SELECT MAX(id) FROM runs WHERE source LIKE 'bids_%' GROUP BY source)")],
+                    regs=db.kv_get(conn, "bid_registrations") or {})
+    f = dict(kind=kind, status=status, show=show, q=q, all=all)
+    return templates.TemplateResponse(request, "bids.html", ctx(request, f=f, msg=msg, bid_state=_bid_state,
+                                                                  env_ok={"sam": bool(os.environ.get("SAM_API_KEY")),
+                                                                          "inbox": bool(os.environ.get("BIDS_IMAP_USER"))},
+                                                                  **data))
+
+
+@app.post("/bids")
+def bid_new(title: str = Form(...), kind: str = Form("private"), agency: str = Form(""), due_at: str = Form(""),
+            url: str = Form(""), description: str = Form(""), contact_name: str = Form(""), contact_phone: str = Form(""),
+            contact_email: str = Form(""), location: str = Form("")):
+    cfg = load_config()
+    b = bid_store.Bid(source="manual", external_id=bid_store.make_id(title, agency, db.now()), title=title, kind=kind,
+                      agency=agency, due_at=due_at, url=url, description=description, contact_name=contact_name,
+                      contact_phone=contact_phone, contact_email=contact_email, location=location,
+                      posted_date=date.today().isoformat())
+    with db.session() as conn:
+        bid_id, _ = bid_store.upsert(conn, b, cfg, keep_irrelevant=True)
+    return RedirectResponse(f"/bids/{bid_id}", status_code=303)
+
+
+@app.get("/bids/calc", response_class=HTMLResponse)
+def bid_calc_page(request: Request, size: int = 30, pulls_per_month: float = 4, tons_per_pull: float = 3,
+                  months: float = 12, one_way_miles: float = 10, cans_on_site: int = 1, margin_pct: float | None = None):
+    cfg = load_config()
+    r = bid_pricing.price_contract(cfg, size=size, pulls_per_month=pulls_per_month, tons_per_pull=tons_per_pull,
+                                   months=months, one_way_miles=one_way_miles, cans_on_site=cans_on_site,
+                                   margin_pct=margin_pct)
+    return templates.TemplateResponse(request, "bid_calc.html", ctx(request, r=r, b=None))
+
+
+@app.get("/bids/{bid_id}", response_class=HTMLResponse)
+def bid_page(request: Request, bid_id: int, size: int | None = None, pulls_per_month: float | None = None,
+             tons_per_pull: float | None = None, months: float | None = None, one_way_miles: float | None = None,
+             cans_on_site: int | None = None, margin_pct: float | None = None):
+    cfg = load_config()
+    with db.session() as conn:
+        b = bid_store.get(conn, bid_id)
+    if not b:
+        raise HTTPException(404)
+    m = score_bid(b["title"], b["description"], b["agency"], b["location"], b["naics"], b["set_aside"], b["due_at"],
+                  cfg, b["kind"])
+    saved = (b.get("pricing") or {}).get("inputs", {})
+    args = {k: v for k, v in dict(size=size, pulls_per_month=pulls_per_month, tons_per_pull=tons_per_pull, months=months,
+                                  one_way_miles=one_way_miles, cans_on_site=cans_on_site, margin_pct=margin_pct).items()
+            if v is not None}
+    inputs = {**{k: v for k, v in saved.items() if k != "days_per_pull"}, **args}
+    r = bid_pricing.price_contract(cfg, **inputs)
+    return templates.TemplateResponse(request, "bid.html", ctx(request, b=b, why=m.why, r=r, previewing=bool(args)))
+
+
+@app.post("/bids/{bid_id}/update")
+def bid_update(bid_id: int, status: str = Form(...), notes: str = Form(""), our_price: str = Form(""),
+               due_at: str = Form(""), url: str = Form("")):
+    price = float(our_price) if our_price.strip() else None
+    with db.session() as conn:
+        bid_store.update(conn, bid_id, status=status, notes=notes, our_price=price, due_at=due_at, url=url)
+    return RedirectResponse(f"/bids/{bid_id}", status_code=303)
+
+
+@app.post("/bids/{bid_id}/checklist")
+async def bid_checklist(bid_id: int, request: Request):
+    form = await request.form()
+    with db.session() as conn:
+        b = bid_store.get(conn, bid_id)
+        if not b:
+            raise HTTPException(404)
+        items = [{"item": c["item"], "done": f"c{i}" in form} for i, c in enumerate(b["checklist"])]
+        extra = str(form.get("new_item", "")).strip()
+        if extra:
+            items.append({"item": extra, "done": False})
+        bid_store.update(conn, bid_id, checklist_json=json.dumps(items))
+    return RedirectResponse(f"/bids/{bid_id}#checklist", status_code=303)
+
+
+@app.post("/bids/{bid_id}/price")
+def bid_price_save(bid_id: int, size: int = Form(30), pulls_per_month: float = Form(4), tons_per_pull: float = Form(3),
+                   months: float = Form(12), one_way_miles: float = Form(10), cans_on_site: int = Form(1),
+                   margin_pct: float = Form(25)):
+    cfg = load_config()
+    r = bid_pricing.price_contract(cfg, size=size, pulls_per_month=pulls_per_month, tons_per_pull=tons_per_pull,
+                                   months=months, one_way_miles=one_way_miles, cans_on_site=cans_on_site,
+                                   margin_pct=margin_pct)
+    with db.session() as conn:
+        bid_store.update(conn, bid_id, pricing_json=json.dumps(r), our_price=r["contract_value"])
+    return RedirectResponse(f"/bids/{bid_id}#pricing", status_code=303)
+
+
+@app.post("/bids/registrations")
+async def bid_registrations(request: Request):
+    form = await request.form()
+    with db.session() as conn:
+        db.kv_set(conn, "bid_registrations", {k: True for k in form.keys()})
+    return RedirectResponse("/bids#registrations", status_code=303)
+
+
+def _bid_worker() -> None:
+    from ..bids.run import run_bids
+    _bid_state["running"] = True
+    try:
+        load_config.cache_clear()
+        with db.session() as conn:
+            _bid_state["results"] = run_bids(conn, load_config(), only=["bids_sam", "bids_inbox"])
+    finally:
+        _bid_state["running"] = False
+
+
+@app.post("/bids/refresh")
+def bids_refresh():
+    if not _bid_state["running"]:
+        threading.Thread(target=_bid_worker, daemon=True).start()
+    return RedirectResponse("/bids?msg=Checking+SAM.gov+and+the+bid+mailbox+now.+Refresh+in+a+minute.", status_code=303)

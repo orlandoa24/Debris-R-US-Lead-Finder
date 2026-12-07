@@ -110,6 +110,40 @@ CREATE TABLE IF NOT EXISTS runs (
     message TEXT
 );
 
+CREATE TABLE IF NOT EXISTS bids (
+    id INTEGER PRIMARY KEY,
+    source TEXT NOT NULL,          -- sam | inbox | manual | permits
+    external_id TEXT NOT NULL,
+    kind TEXT DEFAULT 'government',   -- government | private
+    match_type TEXT,               -- direct (we bid it) | supplier (pitch the GCs bidding it)
+    title TEXT,
+    agency TEXT,
+    solicitation_no TEXT,
+    bid_type TEXT,                 -- ITB / RFP / RFQ / Sources Sought / ...
+    posted_date TEXT,
+    due_at TEXT,                   -- ISO date or datetime
+    url TEXT,
+    description TEXT,
+    naics TEXT,
+    set_aside TEXT,
+    location TEXT,
+    contact_name TEXT,
+    contact_email TEXT,
+    contact_phone TEXT,
+    est_value REAL,
+    relevance INTEGER DEFAULT 0,
+    match_terms TEXT,
+    status TEXT DEFAULT 'new',     -- new | reviewing | bidding | submitted | won | lost | pass
+    notes TEXT DEFAULT '',
+    our_price REAL,
+    pricing_json TEXT,
+    checklist_json TEXT,
+    first_seen TEXT,
+    updated TEXT,
+    UNIQUE(source, external_id)
+);
+CREATE INDEX IF NOT EXISTS ix_bids_due ON bids(due_at);
+
 CREATE TABLE IF NOT EXISTS kv (
     k TEXT PRIMARY KEY,
     v TEXT,

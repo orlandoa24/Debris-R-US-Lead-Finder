@@ -40,6 +40,12 @@ def daily_job() -> None:
     with db.session() as conn:
         storm.refresh(conn, cfg)
         try:
+            from .bids.run import run_bids
+            for r in run_bids(conn, cfg):
+                log.info("bids result: %s", r)
+        except Exception as e:
+            log.error("bids check failed: %s", e)
+        try:
             log.info(digest.send(conn, cfg))
         except Exception as e:
             log.error("digest failed: %s", e)

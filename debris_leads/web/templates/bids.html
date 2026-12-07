@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% from "_macros.html" import phone %}
+{% block title %}Bids{% endblock %}
+{% block content %}
+<h1>Bids <small>government solicitations and private bid requests</small>
+  <a class="btn small ghost" href="/bids/calc">Bid calculator</a></h1>
+{% if msg %}<div class="banner info">{{ msg }}</div>{% endif %}
+
+<section class="kpis">
+  <div class="kpi"><div class="n">{{ st.open }}</div><div class="l">Open opportunities</div></div>
+  <div class="kpi hot"><div class="n">{{ soon|length }}</div><div class="l">Due in 10 days</div></div>
+  <div class="kpi"><div class="n">{{ st.by_status.get('bidding', 0) }}</div><div class="l">Working on</div></div>
+  <div class="kpi"><div class="n">{{ st.by_status.get('submitted', 0) }}</div><div class="l">Submitted</div></div>
+  <div class="kpi"><div class="n">{{ st.by_status.get('won', 0) }}<small> · {{ st.won_value|money }}</small></div><div class="l">Won</div></div>
+  <div class="kpi"><div class="n">{{ '%d%%'|format(st.win_rate * 100) if st.win_rate is not none else '—' }}</div><div class="l">Win rate</div></div>
+</section>
+
+<nav class="tabs">
+  {% for k, lab in [('', 'All'), ('government', 'Government'), ('private', 'Private')] %}
+  <a href="/bids?kind={{ k }}&show={{ f.show }}" class="{{ 'on' if f.kind == k }}">{{ lab }}</a>{% endfor %}
+  <span class="sep"></span>
+  {% for s, lab in [('open', 'Open'), ('active', 'Bidding / submitted'), ('all', 'Everything')] %}
+  <a href="/bids?kind={{ f.kind }}&show={{ s }}" class="{{ 'on' if f.show == s and not f.status }}">{{ lab }}</a>{% endfor %}
+  <form method="get" action="/bids" class="inline search"><input type="hidden" name="kind" value="{{ f.kind }}"><input type="hidden" name="show" value="{{ f.show }}">
+    <input name="q" value="{{ f.q }}" placeholder="Search title, agency…"></form>
+</nav>
+
+<section class="card">
+<div class="tablewrap">
+<table>
+<thead><tr><th>Fit</th><th>Opportunity</th><th>Agency / owner</th><th>Due</th><th>Status</th><th>Our price</th></tr></thead>
+<tbody>
+{% for b in rows %}
+<tr class="bid-{{ b.status }}">
+  <td><span class="score {{ 'hot' if b.relevance >= 60 else 'warm' if b.relevance >= 35 else 'cool' }}">{{ b.relevance }}</span></td>
+  <td><a href="/bids/{{ b.id }}"><b>{{ b.title|short(90) }}</b></a>
+    <div class="small">
+      <span class="tag {{ 'k-private' if b.kind == 'private' else 'k-gov' }}">{{ 'Private' if b.kind == 'private' else 'Gov' }}</span>
+      {% if b.match_type == 'direct' %}<span class="tag t-demolition">We bid this</span>{% elif b.match_type == 'supplier' %}<span class="tag t-addition">Pitch the bidders</span>{% endif %}
+      {% for t in b.terms[:3] %}<span class="tag">{{ t }}</span>{% endfor %}
+    </div></td>
+  <td>{{ b.agency|short(46) }}<div class="muted small">{{ b.bid_type }}{% if b.solicitation_no %} #{{ b.solicitation_no }}{% endif %}</div></td>
+  <td class="nowrap">{% if b.due_at %}{{ b.due_at[:10] }}{% if b.days_left is not none %}<div class="small {{ 'bad' if b.days_left < 3 else 'muted' }}">{{ 'today' if b.days_left == 0 else (b.days_left ~ 'd left' if b.days_left > 0 else 'closed') }}</div>{% endif %}{% else %}<span class="muted">?</span>{% endif %}</td>
+  <td>{{ b.status }}</td>
+  <td>{{ b.our_price|money }}</td>
+</tr>
+{% else %}
+<tr><td colspan="6" class="empty">No bids yet. Connect SAM.gov and a bid-alert mailbox (setup below), or add one by hand.</td></tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% if hidden > 0 %}<p class="small muted">{{ hidden }} low-fit alerts hidden. <a href="/bids?kind={{ f.kind }}&show={{ f.show }}&q={{ f.q }}&all=1">Show them</a></p>{% endif %}
+</section>
+
+{% if projects %}
+<section class="card">
+  <h2>Private projects from permits <small>big commercial, new construction and demolition jobs in your area: pitch the GC a hauling agreement</small></h2>
+  <div class="tablewrap"><table class="small">
+  <thead><tr><th>Project</th><th>Address</th><th>GC</th><th>Value</th><th>Stage</th><th>Est. pulls</th><th></th></tr></thead>
+  <tbody>
+  {% for p in projects[:40] %}
+  <tr><td><a href="/leads/{{ p.id }}">{{ (p.description|clean or p.record_type)|short(80) }}</a>
+    <div>{% for c in p.project_cats %}<span class="tag t-{{ c }}">{{ CATEGORY_LABELS.get(c, c) }}</span>{% endfor %}</div></td>
+    <td>{{ p.address|short(36) }}<div class="muted">{{ p.jurisdiction|short(26) }}</div></td>
+    <td>{{ p.contractor_display|short(32) }}<div>{{ phone(p.contractor_phone) }}</div></td>
+    <td>{{ p.job_value|money }}</td>
+    <td>{{ STAGE_LABELS.get(p.stage, p.stage) }}</td>
+    <td>{{ '400+' if p.est_pulls >= 400 else '~' ~ p.est_pulls }} × 30yd<div class="muted">≈ {{ p.est_value_to_us|money }}</div></td>
+    <td><a class="btn small ghost" href="/bids/calc?size=30&pulls_per_month={{ [((p.est_pulls / 6)|round(0, 'ceil'))|int, 1]|max }}&months=6&tons_per_pull=3&one_way_miles={{ (p.distance_mi or 10)|round|int }}">Price it</a></td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  <p class="small muted">Pull estimate: one 30-yard pull per {{ cfg.bids.construction_value_per_pull|money }} of construction value. Set
+    <code>bids.construction_value_per_pull</code> in config.yaml from your own past jobs.</p>
+</section>
+{% endif %}
+
+{% if builders %}
+<section class="card">
+  <h2>Builder accounts <small>production builders pulling new-home permits in your area: every lot needs a can. Offer a per-lot price.</small></h2>
+  <div class="tablewrap"><table class="small">
+  <thead><tr><th>Builder</th><th>Phone</th><th>New homes (180 days)</th><th>Permit value</th><th>Where</th><th>Latest</th></tr></thead>
+  <tbody>
+  {% for a in builders[:25] %}
+  <tr><td><a href="/contractors/{{ urlquote(a.key) }}"><b>{{ a.name|short(40) }}</b></a></td><td>{{ phone(a.phone) }}</td>
+    <td><b>{{ a.homes }}</b></td><td>{{ a.value|money }}</td><td>{{ a.places|short(40) }}</td><td class="nowrap">{{ a.latest }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+</section>
+{% endif %}
+
+<div class="grid2">
+<section class="card">
+  <h2>Add a bid by hand <small>GC invitation, property manager, HOA, a bid you saw in the paper</small></h2>
+  <form method="post" action="/bids" class="stack">
+    <label>Title <input name="title" required placeholder="e.g. Hauling for 120-unit apartment build, Lakewood Ranch"></label>
+    <label>Type <select name="kind"><option value="private">Private (GC, owner, property manager)</option><option value="government">Government</option></select></label>
+    <label>Agency / company <input name="agency"></label>
+    <label>Due <input type="datetime-local" name="due_at"></label>
+    <label>Link <input name="url" placeholder="https://"></label>
+    <label>Location <input name="location"></label>
+    <label>Contact <input name="contact_name" placeholder="Name"></label>
+    <label>Phone <input name="contact_phone"></label>
+    <label>Email <input name="contact_email"></label>
+    <label>Details <textarea name="description" rows="3"></textarea></label>
+    <button class="btn">Add bid</button>
+  </form>
+</section>
+
+<section class="card" id="registrations">
+  <h2>Where bids come from</h2>
+  <table class="small">
+    <tr><td><b>SAM.gov</b> (federal)</td><td>{% if env_ok.sam %}<span class="ok">key set</span>{% else %}<span class="muted">add <code>SAM_API_KEY</code> to .env</span>{% endif %}</td></tr>
+    <tr><td><b>Bid-alert mailbox</b></td><td>{% if env_ok.inbox %}<span class="ok">connected</span>{% else %}<span class="muted">add <code>BIDS_IMAP_USER</code> / <code>BIDS_IMAP_PASSWORD</code></span>{% endif %}</td></tr>
+    {% for h in health %}<tr><td class="muted">last check: {{ h.source.replace('bids_', '') }}</td><td><span class="{{ 'ok' if h.ok else 'bad' }}">{{ '✓' if h.ok else '✗' }}</span> {{ h.finished[5:16].replace('T', ' ') }} · {{ h.message|short(70) }}</td></tr>{% endfor %}
+  </table>
+  <form method="post" action="/bids/refresh"><button class="btn" {{ 'disabled' if bid_state.running }}>{{ 'Checking…' if bid_state.running else 'Check for new bids now' }}</button></form>
+
+  <h3>Register as a vendor (free) and send alerts to your bid mailbox</h3>
+  <form method="post" action="/bids/registrations" class="checklist">
+  {% for r in cfg.bids.registrations %}
+    <label><input type="checkbox" name="{{ r.name }}" {{ 'checked' if regs.get(r.name) }}> <span><b>{{ r.name }}</b>: {% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener">{{ r.portal }}</a>{% else %}{{ r.portal }}{% endif %}</span></label>
+  {% endfor %}
+    <button class="btn small ghost">Save</button>
+  </form>
+  <p class="small muted">Pick commodity codes for roll-off / dumpster rental, solid waste hauling, debris removal, demolition and
+    cleanup when you register. Most county and city portals sit behind a login or a bot check, so their alert emails are the reliable feed.</p>
+</section>
+</div>
+{% endblock %}

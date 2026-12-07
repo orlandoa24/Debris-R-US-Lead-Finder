@@ -7,6 +7,7 @@
   python -m debris_leads rescore                                re-apply rules after editing config.yaml
   python -m debris_leads digest                                 build/send the email digest now
   python -m debris_leads storm                                  refresh NWS alerts
+  python -m debris_leads bids                                   check SAM.gov + the bid-alert mailbox
 """
 from __future__ import annotations
 
@@ -33,12 +34,14 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("rescore")
     sub.add_parser("digest")
     sub.add_parser("storm")
+    sub.add_parser("bids")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     from . import db, digest, pipeline, storm
+    from .bids.run import run_bids
     from .config import load_config
 
     cfg = load_config()
@@ -50,6 +53,8 @@ def main(argv: list[str] | None = None) -> int:
             print(json.dumps(r))
         with db.session() as conn:
             storm.refresh(conn, cfg)
+            for r in run_bids(conn, cfg):
+                print(json.dumps(r))
             print(digest.send(conn, cfg))
     elif args.cmd == "serve":
         import uvicorn
@@ -67,6 +72,10 @@ def main(argv: list[str] | None = None) -> int:
     elif args.cmd == "digest":
         with db.session() as conn:
             print(digest.send(conn, cfg))
+    elif args.cmd == "bids":
+        with db.session() as conn:
+            for r in run_bids(conn, cfg, only=["bids_sam", "bids_inbox"]):
+                print(json.dumps(r))
     elif args.cmd == "storm":
         with db.session() as conn:
             print(json.dumps(storm.refresh(conn, cfg), indent=1))

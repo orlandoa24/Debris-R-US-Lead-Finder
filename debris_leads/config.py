@@ -37,8 +37,16 @@ def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:
 
 @lru_cache(maxsize=1)
 def load_config() -> dict[str, Any]:
-    with open(config_path(), encoding="utf-8") as fh:
-        return _normalize(yaml.safe_load(fh) or {})
+    path = config_path()
+    with open(path, encoding="utf-8") as fh:
+        cfg = yaml.safe_load(fh) or {}
+    # A config.yaml copied before a new feature existed: take that feature's section from the example.
+    example = ROOT / "config.example.yaml"
+    if path.resolve() != example.resolve() and example.exists():
+        with open(example, encoding="utf-8") as fh:
+            for k, v in (yaml.safe_load(fh) or {}).items():
+                cfg.setdefault(k, v)
+    return _normalize(cfg)
 
 
 def data_dir() -> Path:

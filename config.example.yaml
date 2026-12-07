@@ -158,3 +158,48 @@ digest:
   smtp_port: 587
   smtp_user: "you@gmail.com"
   min_score: 50
+
+# Your costs, used by the bid pricing calculator (Bids → Price it). These are placeholders: put in your
+# real numbers. disposal_per_ton especially: check the current tipping fee where you dump.
+costs:
+  truck_hour: 95             # driver + fuel + insurance + maintenance + truck payment, per truck-hour
+  disposal_per_ton: 0        # landfill / transfer-station fee per ton. SET THIS.
+  can_day: 4                 # container wear + depreciation per can per day
+  service_minutes: 35        # on-site time per pull
+  dump_minutes: 25           # time at the landfill per load
+  avg_mph: 28
+  landfill_extra_miles: 12   # extra miles to dump and come back, beyond the site's distance from the yard
+  truck_hours_per_week: 50   # per truck
+  margin_pct: 25             # default target margin on bids
+
+# Bids: government solicitations and private bid requests. See README → "Bids".
+bids:
+  # Words that mark a bid as in your area (agency, location or title).
+  local_places: ["Sarasota", "Manatee", "Bradenton", "Palmetto", "Venice", "North Port", "Osprey", "Nokomis",
+                 "Lakewood Ranch", "Parrish", "Ellenton", "Longboat Key", "Siesta Key", "Englewood",
+                 "Anna Maria", "Holmes Beach", "Bradenton Beach", "Myakka"]
+  sam:                       # federal, official API. Free key: sam.gov → Account Details → Public API Key → SAM_API_KEY in .env
+    enabled: false
+    state: "FL"
+    days: 30
+    naics: ["562111", "562119", "562219", "238910"]
+    title_terms: ["debris", "dumpster", "roll-off", "hauling", "demolition"]
+  inbox:                     # bid-alert emails (OpenGov, DemandStar, BidNet, Bonfire, BuildingConnected, PlanHub...)
+    enabled: false           # set BIDS_IMAP_USER / BIDS_IMAP_PASSWORD in .env, then turn on
+    host: "imap.gmail.com"
+    folder: "INBOX"
+    days: 21
+  # Private projects pulled from the permit data (big commercial, new construction, demolition).
+  private_min_value: 150000
+  construction_value_per_pull: 40000   # rough rule: one 30-yd pull per $40k of construction. Calibrate to your jobs.
+  # Where to register as a vendor so the alerts reach your bid mailbox (shown on the Bids page).
+  registrations:
+    - {name: "Sarasota County", portal: "OpenGov", url: "https://procurement.opengov.com/portal/scgov"}
+    - {name: "City of Sarasota", portal: "OpenGov", url: "https://procurement.opengov.com/portal/sarasotafl"}
+    - {name: "Manatee County", portal: "DemandStar", url: "https://www.demandstar.com"}
+    - {name: "City of Venice", portal: "DemandStar", url: "https://www.venicegov.com/government/finance/current-bids"}
+    - {name: "Sarasota County Schools", portal: "Bonfire", url: "https://www.sarasotacountyschools.net/page/purchasing"}
+    - {name: "City of Bradenton / Palmetto / Manatee Schools", portal: "check each purchasing page", url: ""}
+    - {name: "Federal (SAM.gov)", portal: "SAM.gov: UEI registration needed to be awarded", url: "https://sam.gov"}
+    - {name: "Florida state agencies", portal: "MyFloridaMarketPlace", url: "https://vendor.myfloridamarketplace.com"}
+    - {name: "Private GCs", portal: "BuildingConnected / PlanHub / ConstructConnect (free subcontractor profiles)", url: ""}

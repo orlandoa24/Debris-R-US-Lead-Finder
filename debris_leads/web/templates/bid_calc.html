@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_bidcalc.html" import calc_form, calc_result with context %}
+{% block title %}Bid calculator{% endblock %}
+{% block content %}
+<p><a href="/bids">← Bids</a></p>
+<h1>Bid calculator <small>price a hauling contract or a big one-off job from your costs</small></h1>
+<div class="grid2">
+<section class="card"><h2>The job</h2>{{ calc_form(r, '/bids/calc') }}</section>
+<section class="card"><h2>Suggested bid</h2>{{ calc_result(r) }}</section>
+</div>
+{% endblock %}

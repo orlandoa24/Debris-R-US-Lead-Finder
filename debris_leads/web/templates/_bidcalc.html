@@ -1,0 +1,37 @@
+{% macro calc_form(r, action, method='get', save=False) -%}
+<form method="{{ method }}" action="{{ action }}" class="calc-form">
+  <label>Can size <select name="size">{% for s in cfg.fleet %}<option value="{{ s }}" {{ 'selected' if s == r.inputs.size }}>{{ s }}-yard</option>{% endfor %}</select></label>
+  <label>Pulls / month <input type="number" step="0.5" min="0" name="pulls_per_month" value="{{ r.inputs.pulls_per_month }}"></label>
+  <label>Months <input type="number" step="0.5" min="0" name="months" value="{{ r.inputs.months }}"><span class="small muted">0 = one-off job; pulls = total</span></label>
+  <label>Tons / pull <input type="number" step="0.1" min="0" name="tons_per_pull" value="{{ r.inputs.tons_per_pull }}"></label>
+  <label>Miles from yard <input type="number" step="1" min="0" name="one_way_miles" value="{{ r.inputs.one_way_miles }}"></label>
+  <label>Cans left on site <input type="number" step="1" min="1" name="cans_on_site" value="{{ r.inputs.cans_on_site }}"></label>
+  <label>Margin % <input type="number" step="1" min="0" max="80" name="margin_pct" value="{{ r.inputs.margin_pct }}"></label>
+  <div class="calc-actions">
+    <button class="btn ghost" {% if save %}formmethod="get" formaction="{{ save }}"{% endif %}>Recalculate</button>
+    {% if method == 'post' %}<button class="btn">Save as our bid</button>{% endif %}
+  </div>
+</form>
+{%- endmacro %}
+
+{% macro calc_result(r) -%}
+<div class="calc-result">
+  <div class="rec-big">{{ r.price_per_pull|money }} <small>per {{ r.inputs.size }}-yd pull</small></div>
+  <p class="muted">{{ r.price_per_ton_over|money }}/ton over · {{ "$%.2f"|format(r.price_per_yard) }}/cubic yard ·
+    your retail for the same pull: {{ r.retail_per_pull|money }}</p>
+  <table class="small">
+    <tr><th>Cost per pull</th><th></th><th style="text-align:right">$</th></tr>
+    {% for name, how, amt in r.cost_lines %}<tr><td>{{ name }}</td><td class="muted">{{ how }}</td><td style="text-align:right">{{ "%.2f"|format(amt) }}</td></tr>{% endfor %}
+    <tr><td><b>Total cost</b></td><td></td><td style="text-align:right"><b>{{ "%.2f"|format(r.cost_per_pull) }}</b></td></tr>
+  </table>
+  <div class="kpis compact">
+    <div class="kpi"><div class="n">{{ r.total_pulls|round|int }}</div><div class="l">pulls total</div></div>
+    <div class="kpi"><div class="n">{{ r.contract_value|money }}</div><div class="l">bid total</div></div>
+    <div class="kpi"><div class="n">{{ r.profit|money }}</div><div class="l">est. profit</div></div>
+    <div class="kpi"><div class="n">{{ r.truck_hours_week }}<small> / {{ r.truck_hours_available_week }} h</small></div><div class="l">truck hours a week</div></div>
+  </div>
+  {% for w in r.warnings %}<p class="warn small">{{ w }}</p>{% endfor %}
+  <p class="small muted">Costs come from <code>costs:</code> in config.yaml. Fixed per-pull price plus a per-ton overage is the
+    usual way to bid hauling: it protects you when loads run heavy.</p>
+</div>
+{%- endmacro %}

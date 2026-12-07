@@ -48,6 +48,16 @@ def build(conn, cfg: dict) -> tuple[str, str, str]:
     if new:
         parts.append("<h3>New leads (last 24h)</h3><table border=1 cellpadding=4>" + th +
                      "".join(row(p) for p in new) + "</table>")
+    from .bids.store import due_soon
+    bids_due = due_soon(conn, 7)
+    new_bids = [dict(r) for r in conn.execute(
+        "SELECT * FROM bids WHERE first_seen>=? AND relevance>=40 AND status='new' ORDER BY relevance DESC LIMIT 15", (since,))]
+    if new_bids or bids_due:
+        parts.append("<h3>Bids</h3><ul>" + "".join(
+            f"<li><b>New:</b> {html.escape(b['title'] or '')} ({html.escape(b['agency'] or '')}), due "
+            f"{html.escape((b['due_at'] or '?')[:16].replace('T', ' '))}</li>" for b in new_bids) + "".join(
+            f"<li><b>Due in {b['days_left']}d:</b> {html.escape(b['title'] or '')} ({b['status']})</li>" for b in bids_due)
+            + "</ul>")
     if follow:
         parts.append("<h3>Follow-ups due</h3><ul>" + "".join(
             f"<li>{html.escape(p.get('address') or '')}: {html.escape(p.get('contractor_display') or '')} "

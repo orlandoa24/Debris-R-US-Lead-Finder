@@ -13,6 +13,7 @@
     <a href="/" class="{{ 'on' if request.url.path == '/' }}">Dashboard</a>
     <a href="/leads" class="{{ 'on' if request.url.path.startswith('/leads') }}">Leads</a>
     <a href="/contractors" class="{{ 'on' if request.url.path.startswith('/contractors') }}">Contractors</a>
+    <a href="/bids" class="{{ 'on' if request.url.path.startswith('/bids') }}">Bids</a>
     <a href="/fleet" class="{{ 'on' if request.url.path.startswith('/fleet') }}">Fleet</a>
     <a href="/quote" class="{{ 'on' if request.url.path.startswith('/quote') }}">Quote</a>
     <a href="/import" class="{{ 'on' if request.url.path.startswith('/import') }}">Import</a>

@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% from "_bidcalc.html" import calc_form, calc_result with context %}
+{% block title %}{{ b.title }}{% endblock %}
+{% block content %}
+<p><a href="/bids{{ '?kind=private' if b.kind == 'private' }}">← Bids</a></p>
+<h1><span class="score {{ 'hot' if b.relevance >= 60 else 'warm' if b.relevance >= 35 else 'cool' }}">{{ b.relevance }}</span> {{ b.title }}</h1>
+<p>
+  <span class="tag {{ 'k-private' if b.kind == 'private' else 'k-gov' }}">{{ 'Private' if b.kind == 'private' else 'Government' }}</span>
+  {% if b.match_type == 'direct' %}<span class="tag t-demolition">We bid this</span>{% elif b.match_type == 'supplier' %}<span class="tag t-addition">Pitch the bidders</span>{% endif %}
+  <span class="muted">{{ b.agency }}{% if b.bid_type %} · {{ b.bid_type }}{% endif %}{% if b.solicitation_no %} · #{{ b.solicitation_no }}{% endif %}
+  {% if b.url %} · <a href="{{ b.url }}" target="_blank" rel="noopener">open solicitation ↗</a>{% endif %}</span>
+</p>
+
+<div class="grid2">
+<section class="card">
+  <h2>The opportunity</h2>
+  <dl>
+    <dt>Due</dt><dd>{% if b.due_at %}<b>{{ b.due_at.replace('T', ' ') }}</b>{% if b.days_left is not none %} <span class="{{ 'bad' if b.days_left < 3 else 'muted' }}">({{ 'today' if b.days_left == 0 else (b.days_left ~ ' days left' if b.days_left > 0 else 'closed') }})</span>{% endif %}{% else %}<span class="muted">not found: check the solicitation and fill it in below</span>{% endif %}</dd>
+    {% if b.posted_date %}<dt>Posted</dt><dd>{{ b.posted_date }}</dd>{% endif %}
+    {% if b.location %}<dt>Location</dt><dd>{{ b.location }}</dd>{% endif %}
+    {% if b.naics %}<dt>NAICS</dt><dd>{{ b.naics }}</dd>{% endif %}
+    {% if b.set_aside %}<dt>Set-aside</dt><dd>{{ b.set_aside }}</dd>{% endif %}
+    {% if b.contact_name or b.contact_email or b.contact_phone %}<dt>Contact</dt><dd>{{ b.contact_name }}
+      {% if b.contact_email %}<a href="mailto:{{ b.contact_email }}">{{ b.contact_email }}</a>{% endif %} {{ b.contact_phone or '' }}</dd>{% endif %}
+    <dt>Source</dt><dd>{{ {'sam': 'SAM.gov', 'inbox': 'bid-alert email', 'manual': 'added by hand'}.get(b.source, b.source) }}</dd>
+  </dl>
+  {% if b.description %}<h3>Details</h3><div class="desc-full small pre">{{ b.description|short(1500) }}</div>{% endif %}
+  <h3>Why this score</h3>
+  <ul class="small">{% for w in why %}<li>{{ w }}</li>{% else %}<li class="muted">No dumpster keywords found. Added from your alerts or by hand.</li>{% endfor %}</ul>
+  {% if b.match_type == 'supplier' %}<p class="warn small">This is a construction job, not a hauling bid. Don't bid it: get the plan-holders /
+    bidders list from the solicitation page and call those GCs now with your hauling price. After award, call the winner.</p>{% endif %}
+</section>
+
+<section class="card">
+  <h2>Our bid</h2>
+  <form method="post" action="/bids/{{ b.id }}/update" class="stack">
+    <label>Status <select name="status">{% for s in BID_STATUSES %}<option value="{{ s }}" {{ 'selected' if s == b.status }}>{{ s }}</option>{% endfor %}</select></label>
+    <label>Due (date or date + time) <input name="due_at" value="{{ b.due_at or '' }}" placeholder="2026-12-18T14:00"></label>
+    <label>Our price (total) <input type="number" step="0.01" name="our_price" value="{{ b.our_price or '' }}"></label>
+    <label>Solicitation link <input name="url" value="{{ b.url or '' }}"></label>
+    <label>Notes <textarea name="notes" rows="4" placeholder="Q&A deadline, pre-bid meeting, who we talked to…">{{ b.notes or '' }}</textarea></label>
+    <button class="btn">Save</button>
+  </form>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card" id="pricing">
+  <h2>Price it {% if b.pricing and not previewing %}<small>saved</small>{% elif previewing %}<small>preview: not saved yet</small>{% endif %}</h2>
+  {{ calc_form(r, '/bids/' ~ b.id ~ '/price', method='post', save='/bids/' ~ b.id) }}
+  {{ calc_result(r) }}
+</section>
+
+<section class="card" id="checklist">
+  <h2>Submission checklist <small>{{ b.checklist|selectattr('done')|list|length }} / {{ b.checklist|length }}</small></h2>
+  <form method="post" action="/bids/{{ b.id }}/checklist" class="checklist">
+    {% for c in b.checklist %}<label><input type="checkbox" name="c{{ loop.index0 }}" {{ 'checked' if c.done }}> {{ c.item }}</label>{% endfor %}
+    <input name="new_item" placeholder="Add an item for this bid…">
+    <button class="btn">Save checklist</button>
+  </form>
+  <p class="small muted">The usual Florida public-bid paperwork. Every solicitation lists its own required forms. Follow that list first.</p>
+</section>
+</div>
+{% endblock %}

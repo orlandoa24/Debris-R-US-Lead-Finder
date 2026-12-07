@@ -19,6 +19,7 @@ list, because that's the week they'll order a can.
 | **Leads** | Every in-progress permit, scored 0–100. Filter by job type, stage, portal, CRM status; search; export CSV |
 | **Lead page** | Description, job value, review steps, contractor (tap-to-call), recommended size + quote breakdown, *why this score*, call/text/email scripts, CRM notes & follow-up date, "Won it? Book the can" |
 | **Contractors** | Leaderboard of who's pulling the most remodel/roof permits: your **standing-account** targets. Track prospect → customer |
+| **Bids** | Government solicitations and private bid requests in one pipeline (new → bidding → submitted → won/lost), due-date countdowns, a per-bid paperwork checklist, a cost-based **bid calculator**, private projects and builder accounts pulled from the permit data. See [Bids](#bids-government-and-private) |
 | **Fleet** | Your 4×10, 15×20, 13×30: on rent, booked, available, and how many hot leads want each size. Flags overdue pickups |
 | **Quote** | Price calculator using your rates ($350/$450/$550, tons included, $85/ton, $15/day) |
 | **Import** | Upload any permit CSV (Palmetto, Venice, public-records responses) |
@@ -67,6 +68,39 @@ docker compose up -d --build
 
 The container serves the dashboard on port 8000 and scrapes at 6:15am and 1:15pm Eastern
 (`SCRAPE_TIMES` in `.env`). Data lives in `./data/leads.db` (SQLite: back it up).
+
+---
+
+## Bids (government and private)
+
+The **Bids** page tracks work you bid on rather than call on.
+
+**Government bids** come from three places:
+
+| Source | How | Setup |
+|---|---|---|
+| Federal (SAM.gov) | Official API: Florida opportunities under waste/site-work NAICS codes, plus titles with dumpster/debris/hauling words | Free key: sam.gov → Account Details → Public API Key → `SAM_API_KEY` in `.env`, then `bids.sam.enabled: true` |
+| County, city and school bids | **Bid-alert emails.** Sarasota County and the City of Sarasota post on OpenGov (behind a bot check), Manatee County and Venice on DemandStar (login), Sarasota schools on Bonfire. All of them email free alerts to registered vendors | Make a mailbox just for bids (a Gmail works), register on each portal listed on the Bids page with commodity codes for roll-off / waste hauling / debris / demolition, point the alerts at that mailbox, set `BIDS_IMAP_USER` / `BIDS_IMAP_PASSWORD` (Gmail: app password), then `bids.inbox.enabled: true` |
+| Anything else | Add by hand (newspaper legal ads, a call from a buyer) | — |
+
+**Private bids:**
+- **GC invitations** from BuildingConnected, PlanHub, ConstructConnect and similar arrive through the same mailbox. Make a free subcontractor profile on each and list your trade as dumpster / waste hauling.
+- **Private projects from permits:** big commercial, new construction and demolition jobs already in the permit data. These are months of hauling. Pitch the GC a service agreement.
+- **Builder accounts:** production builders pulling several new-home permits. Each lot needs a can, so offer a per-lot price.
+
+**Fit score.** Each bid is marked either *We bid this* (roll-off, debris, hauling, cleanup: you're the prime) or *Pitch the bidders* (a roofing or renovation job: get the plan-holders list and call those GCs, then call the winner). The score goes up for your service area and a workable deadline.
+
+**Bid calculator.** Bids are won on price per pull, so it works from your **costs**: truck time, disposal per ton and container wear. It adds your margin, then shows:
+- price per pull, overage per ton and price per cubic yard
+- the contract total and profit
+- truck hours per week against your 2 trucks
+- warnings when a contract ties up too many cans
+
+Set your real costs under `costs:` in `config.yaml`, especially `disposal_per_ton`.
+
+`python -m debris_leads bids` checks SAM.gov and the mailbox now. The daily run and the Docker scheduler do it automatically, and the morning digest lists new bids and bids due within 7 days.
+
+> The email parser is pattern-based and was written without real alert samples, since each portal's layout differs. Anything it can't parse still lands in the list with its subject and link. Forward a few real alerts after you register and the patterns can be tightened. The SAM.gov client hasn't been run against the live API yet; it needs your key.
 
 ---
 

@@ -70,8 +70,10 @@ CATEGORY_PATTERNS: dict[str, re.Pattern[str]] = {
         re.I,
     ),
     "new_construction": re.compile(
-        r"\bnew (?:sfr|single[- ]family|residence|home|construction|townhome|townhouse|duplex|"
-        r"building|metal building|villa|commercial building|build\b)|\bconstruct(?:ion of)? (?:a |an )?new\b|"
+        r"\bnew (?:\d+[- ]stor(?:y|ies) )?(?:sfr|single[- ]family|residence|home|construction|townhome|townhouse|duplex|"
+        r"building|metal building|villa|commercial building|build\b)|"
+        r"\bconstruct(?:ion of)? (?:a |an )?new\b(?! (?:interior |non[- ]?bearing )?(?:partitions?|walls?|ceilings?|finishes|"
+        r"doors?|windows?|stairs?|ramps?|decks?|cabinets?|counters?|soffits?|storefronts?))|"
         r"\bnew single family|\bnew construction of|\bconstruction of an? (?:approximately )?[\d,]+[- ]square[- ]f(?:oo|ee)t\b|"
         r"\bpre-?engineered(?: [\w-]+){0,4} building|"
         r"\b(?:build|construct)\b(?:(?!existing)[^.;]){0,40}\bsingle[- ]family\b(?:(?!existing)[^.;]){0,40}\b(?:home|house|residence|dwelling)\b",

@@ -50,6 +50,18 @@
 </section>
 </div>
 
+{% if bids_soon %}
+<section class="card">
+  <h2>📝 Bids due soon <a class="btn small" href="/bids">All bids →</a></h2>
+  <ul class="bids-soon">
+  {% for b in bids_soon[:6] %}
+    <li><b class="{{ 'bad' if b.days_left < 3 }}">{{ 'today' if b.days_left == 0 else b.days_left ~ 'd' }}</b> ·
+      <a href="/bids/{{ b.id }}">{{ b.title|short(80) }}</a> <span class="muted small">{{ b.agency|short(40) }} · {{ b.status }}</span></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
 <section class="card">
   <h2>🔥 Top leads <a class="btn small" href="/leads">See all →</a></h2>
   {{ lead_table(top, next='/') }}
