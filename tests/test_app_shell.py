@@ -75,3 +75,18 @@ def test_backup_and_schedule(cfg, monkeypatch):
     assert schedule_times({}) == ["06:15", "13:15"]
     monkeypatch.setenv("SCRAPE_TIMES", "05:30,12:00")
     assert schedule_times({"schedule": {"times": ["07:00"]}}) == ["05:30", "12:00"]
+
+
+def test_env_file_loader(tmp_path, monkeypatch):
+    from debris_leads.config import load_env_file
+    f = tmp_path / ".env"
+    f.write_text('# comment\nDL_T_A=plain value\nDL_T_B="quoted"\nDL_T_EMPTY=\nexport DL_T_C=x=y\nDL_T_SET=new\n')
+    monkeypatch.setenv("DL_T_SET", "old")
+    for k in ("DL_T_A", "DL_T_B", "DL_T_C", "DL_T_EMPTY"):
+        monkeypatch.delenv(k, raising=False)
+    load_env_file(f)
+    import os
+    assert os.environ["DL_T_A"] == "plain value" and os.environ["DL_T_B"] == "quoted"
+    assert os.environ["DL_T_C"] == "x=y" and os.environ["DL_T_SET"] == "old" and "DL_T_EMPTY" not in os.environ
+    for k in ("DL_T_A", "DL_T_B", "DL_T_C"):
+        monkeypatch.delenv(k)

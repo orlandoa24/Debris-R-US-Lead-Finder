@@ -101,7 +101,8 @@ def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     import uvicorn
 
-    from .config import load_config
+    from .config import load_config, load_env_file
+    load_env_file()
 
     server = threading.Thread(target=uvicorn.run, args=("debris_leads.web.app:app",),
                               kwargs={"host": os.environ.get("HOST", "0.0.0.0"), "port": int(os.environ.get("PORT", 8000)),

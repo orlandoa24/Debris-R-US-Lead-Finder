@@ -55,6 +55,29 @@ def load_config() -> dict[str, Any]:
     return _normalize(cfg)
 
 
+def load_env_file(path: str | Path | None = None) -> int:
+    """Read KEY=VALUE lines from DEBRIS_ENV_FILE (or ./.env) into os.environ without overriding what's set.
+
+    Docker passes .env in itself; the Mac install has nothing else that reads it.
+    """
+    p = Path(path or os.environ.get("DEBRIS_ENV_FILE") or ROOT / ".env")
+    if not p.is_file():
+        return 0
+    n = 0
+    for line in p.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key, val = key.strip().removeprefix("export ").strip(), val.strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+            val = val[1:-1]
+        if key and val and key not in os.environ:
+            os.environ[key] = val
+            n += 1
+    return n
+
+
 def data_dir() -> Path:
     d = Path(os.environ.get("DEBRIS_DATA_DIR", ROOT / "data"))
     d.mkdir(parents=True, exist_ok=True)
