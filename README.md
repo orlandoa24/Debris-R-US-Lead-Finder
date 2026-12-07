@@ -71,9 +71,11 @@ email and backs up the data.
 *Call now* list matters most the morning it changes. A weekly check would miss most of those windows.
 
 ### Option A: a Mac you already have (stays on, macOS 12 or newer)
-1. **Tailscale on the Mac.** Download the Mac app from tailscale.com/download, sign in, and turn on
-   *Launch at login* in its menu-bar menu. In the Tailscale admin console, under **DNS**, turn on
-   **MagicDNS** and **HTTPS Certificates**.
+1. **Tailscale.** Make a free account at tailscale.com. In the admin console, under **DNS**, turn on
+   **MagicDNS** and **HTTPS Certificates**. On macOS 13 or newer you can install the Mac app from
+   tailscale.com/download (turn on *Launch at login*). On macOS 12, where the current app won't install,
+   skip it: the installer builds Tailscale's command-line version, which starts when the Mac turns on, and
+   gives you a link to sign this Mac in.
 2. **Run the installer.** Open Terminal (Applications → Utilities), paste this line and press Return:
 
    ```bash

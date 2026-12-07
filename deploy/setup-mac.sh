@@ -14,7 +14,8 @@
 #   - asks for the app password and optional keys (SAM.gov, bid mailbox, Sarasota County login)
 #   - starts the app in the background, and again every time you log in
 #   - keeps the Mac awake and turns it back on after a power outage (asks for your Mac password)
-#   - shares it with your iPad privately through Tailscale (https://<name>.ts.net)
+#   - shares it with your iPad privately through Tailscale (https://<name>.ts.net). Uses the Tailscale app if
+#     it's installed; otherwise builds Tailscale's command-line version, which works on macOS 12
 set -euo pipefail
 
 REPO="orlandoa24/Debris-R-US-Lead-Finder"
@@ -214,15 +215,57 @@ else
   sudo pmset -a autorestart 1 >/dev/null 2>&1 && ok "Turns back on by itself after a power outage"
 fi
 
+# Tailscale: use the Mac app if it's installed. Otherwise (e.g. macOS 12, where the current app won't install)
+# build Tailscale's open-source command-line version, which runs at boot as a system service.
+TS_CLI_VERSION="v1.94.2"     # newest release that builds with Go 1.25, the last Go for macOS 12
+TS_NOTE='In the Tailscale menu-bar app, turn on "Launch at login".'
+if [ ! -x "$TS" ]; then
+  TS="/usr/local/bin/tailscale"
+  TS_NOTE="Tailscale runs as a system service and starts by itself when the Mac turns on."
+fi
+if [ ! -x "$TS" ] || [ ! -x /usr/local/bin/tailscaled ]; then
+  echo "  The Tailscale app isn't on this Mac, so I'll set up Tailscale's command-line version."
+  echo "  This downloads Go and builds Tailscale: about 5–15 minutes on an older Mac."
+  arch="$(uname -m)"; [ "$arch" = "x86_64" ] && arch=amd64
+  B="$HOME_DIR/build"; rm -rf "$B"; mkdir -p "$B"
+  # Go 1.25 from the Go module proxy (the same place `go` itself fetches toolchains from).
+  gover="$(curl -fsSL https://proxy.golang.org/golang.org/toolchain/@v/list | "$VENV/bin/python" -c '
+import re, sys
+arch = sys.argv[1]
+vs = [l.strip() for l in sys.stdin if re.fullmatch(rf"v0\.0\.1-go1\.25\.\d+\.darwin-{arch}", l.strip())]
+print(max(vs, key=lambda v: int(v.split(".")[-2])) if vs else "")' "$arch")"
+  [ -n "$gover" ] || { warn "Couldn't find Go to download. Check the internet connection and run this again."; exit 1; }
+  curl -fL --progress-bar -o "$B/go.zip" "https://proxy.golang.org/golang.org/toolchain/@v/$gover.zip"
+  (cd "$B" && unzip -q go.zip && rm go.zip)
+  GOROOT_DIR="$B/golang.org/toolchain@$gover"
+  chmod -R u+x "$GOROOT_DIR/bin" "$GOROOT_DIR/pkg/tool"
+  echo "  Building Tailscale $TS_CLI_VERSION..."
+  GOTOOLCHAIN=local CGO_ENABLED=0 GOFLAGS=-modcacherw GOPATH="$B/gopath" GOCACHE="$B/cache" \
+    GOROOT="$GOROOT_DIR" "$GOROOT_DIR/bin/go" install "tailscale.com/cmd/tailscale@$TS_CLI_VERSION" "tailscale.com/cmd/tailscaled@$TS_CLI_VERSION"
+  sudo mkdir -p /usr/local/bin
+  sudo cp "$B/gopath/bin/tailscale" /usr/local/bin/tailscale
+  sudo "$B/gopath/bin/tailscaled" install-system-daemon
+  chmod -R u+w "$B" 2>/dev/null; rm -rf "$B"
+  ok "Tailscale installed (starts when the Mac turns on)"
+fi
+for _ in $(seq 1 30); do "$TS" status --json >/dev/null 2>&1 && break; sleep 1; done
+state="$("$TS" status --json 2>/dev/null | "$VENV/bin/python" -c 'import json,sys; print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null || true)"
+if [ "$state" != "Running" ] && [ "$TS" = "/usr/local/bin/tailscale" ]; then
+  echo
+  echo "  Sign this Mac in to Tailscale: a link appears below. Hold ⌘ (Command) and double-click it,"
+  echo "  sign in with the same account you'll use on the iPad, then come back here."
+  sudo "$TS" up --hostname=debris-leads --operator="$USER" || true
+  state="$("$TS" status --json 2>/dev/null | "$VENV/bin/python" -c 'import json,sys; print(json.load(sys.stdin).get("BackendState",""))' 2>/dev/null || true)"
+fi
+
 URL=""
-if [ -x "$TS" ] && "$TS" status >/dev/null 2>&1; then
-  "$TS" serve --bg "$PORT" >/dev/null 2>&1 || "$TS" serve --bg "$PORT" || true
+if [ "$state" = "Running" ]; then
+  sudo "$TS" serve --bg "$PORT" >/dev/null 2>&1 || sudo "$TS" serve --bg "$PORT" || true
   NAME="$("$TS" status --json 2>/dev/null | "$VENV/bin/python" -c 'import json,sys; print(json.load(sys.stdin)["Self"]["DNSName"].rstrip("."))' 2>/dev/null || true)"
   [ -n "$NAME" ] && URL="https://$NAME"
   [ -n "$URL" ] && ok "Shared privately with your devices at $URL"
 else
-  warn "Tailscale isn't installed or signed in on this Mac yet."
-  warn "Install it from tailscale.com/download (the Mac download), sign in, then run this installer again."
+  warn "Tailscale isn't signed in on this Mac yet. Run this installer again to finish."
 fi
 
 if [ "$(fdesetup isactive 2>/dev/null || echo false)" = "true" ]; then
@@ -247,7 +290,7 @@ cat <<EOF
 
  Keep in mind:
    • $FV
-   • In the Tailscale menu-bar app, turn on "Launch at login".
+   • $TS_NOTE
    • To update later, run the same Terminal line again.
    • Log: $DATA/logs/app.log
 ────────────────────────────────────────────────────────────
