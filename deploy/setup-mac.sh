@@ -64,6 +64,8 @@ if [ -z "$PY" ]; then
   [ -n "$pkg" ] || { warn "Couldn't find the Python installer. Install Python 3.13 from python.org, then run this again."; exit 1; }
   echo "  Installing ${pkg##*/} from python.org. Enter your Mac login password if asked (it won't show as you type)."
   curl -fL --progress-bar -o "$HOME_DIR/python.pkg" "$pkg"
+  sudo -v
+  echo "  Installing Python. This takes 1–3 minutes and shows nothing until it's done..."
   sudo installer -pkg "$HOME_DIR/python.pkg" -target / >/dev/null
   rm -f "$HOME_DIR/python.pkg"
   PY="$(ls -d /Library/Frameworks/Python.framework/Versions/3.13/bin/python3)"
@@ -76,6 +78,7 @@ say "3/6  Installing the app's parts (a few minutes the first time)"
 "$VENV/bin/python" -m pip install -q --upgrade pip
 "$VENV/bin/python" -m pip install -q -r "$APP/requirements.txt" certifi
 ok "Packages installed"
+echo "  Downloading the browser the app uses (about 150 MB)..."
 "$VENV/bin/python" -m playwright install chromium >/dev/null 2>&1 || warn "Browser download had a problem; checking below"
 CHROME_PATH=""
 if ! (cd "$APP" && "$VENV/bin/python" - <<'PYEOF' >/dev/null 2>&1
@@ -242,6 +245,8 @@ print(max(vs, key=lambda v: int(v.split(".")[-2])) if vs else "")' "$arch")"
   echo "  Building Tailscale $TS_CLI_VERSION..."
   GOTOOLCHAIN=local CGO_ENABLED=0 GOFLAGS=-modcacherw GOPATH="$B/gopath" GOCACHE="$B/cache" \
     GOROOT="$GOROOT_DIR" "$GOROOT_DIR/bin/go" install "tailscale.com/cmd/tailscale@$TS_CLI_VERSION" "tailscale.com/cmd/tailscaled@$TS_CLI_VERSION"
+  sudo -v
+  echo "  Installing Tailscale as a system service..."
   sudo mkdir -p /usr/local/bin
   sudo cp "$B/gopath/bin/tailscale" /usr/local/bin/tailscale
   sudo "$B/gopath/bin/tailscaled" install-system-daemon
