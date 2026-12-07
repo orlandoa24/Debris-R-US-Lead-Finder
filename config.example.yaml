@@ -179,11 +179,10 @@ bids:
                  "Lakewood Ranch", "Parrish", "Ellenton", "Longboat Key", "Siesta Key", "Englewood",
                  "Anna Maria", "Holmes Beach", "Bradenton Beach", "Myakka"]
   sam:                       # federal, official API. Free key: sam.gov → Account Details → Public API Key → SAM_API_KEY in .env
-    enabled: false
+    enabled: false           # turn on once the key is in .env
     state: "FL"
-    days: 30
-    naics: ["562111", "562119", "562219", "238910"]
-    title_terms: ["debris", "dumpster", "roll-off", "hauling", "demolition"]
+    days: 30                 # how far back the first check looks; after that, only what's new since the last check
+    max_requests: 4          # per day. Keys get 10/day until your account has a role at a registered business
   inbox:                     # bid-alert emails (OpenGov, DemandStar, BidNet, Bonfire, BuildingConnected, PlanHub...)
     enabled: false           # set BIDS_IMAP_USER / BIDS_IMAP_PASSWORD in .env, then turn on
     host: "imap.gmail.com"

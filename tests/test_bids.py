@@ -140,3 +140,28 @@ def test_store_keeps_user_fields_and_pages_render(cfg):
         nb = store.get(conn, new_id)
     assert nb["checklist"][0]["done"] and nb["checklist"][-1]["item"] == "Call estimator"
     assert nb["our_price"] == nb["pricing"]["contract_value"] > 0
+
+
+def test_sam_one_search_a_day(cfg, monkeypatch):
+    """Keys get only 10 requests/day: one paged Florida search, once a day, from just before the last check."""
+    from debris_leads.bids import run as bids_run
+    calls = []
+
+    def fake_get(params, key):
+        calls.append(dict(params))
+        rows = [{"noticeId": f"n{params['offset'] + i}", "title": "Roll-off dumpster rental" if i == 0 else "IT support",
+                 "responseDeadLine": SOON} for i in range(1000 if params["offset"] == 0 else 5)]
+        return {"totalRecords": 1005, "opportunitiesData": rows}
+
+    monkeypatch.setattr(sam, "_get", fake_get)
+    monkeypatch.setenv("SAM_API_KEY", "dummy")
+    cfg = {**cfg, "bids": {**cfg["bids"], "sam": {"enabled": True, "days": 30}, "inbox": {"enabled": False}}}
+    with db.session() as conn:
+        r = bids_run.run_bids(conn, cfg)[0]
+        assert len(calls) == 2 and calls[1]["offset"] == 1000 and "ncode" not in calls[0]
+        assert r["fetched"] == 1005 and r["new"] == 2          # only the dumpster notices are kept
+        assert bids_run.run_bids(conn, cfg) == []              # already checked today: no requests
+        assert len(calls) == 2
+        conn.execute("UPDATE runs SET started='2026-11-30T06:15:00' WHERE source='bids_sam'")
+        bids_run.run_bids(conn, cfg)
+        assert calls[-1]["postedFrom"] == "11/28/2026"         # two days before the last good check

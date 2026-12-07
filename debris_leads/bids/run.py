@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from datetime import date, timedelta
 from typing import Any
 
 from ..db import now
@@ -26,10 +27,18 @@ def run_bids(conn: sqlite3.Connection, cfg: dict, only: list[str] | None = None)
             continue
         if not only and not sub.get("enabled", False):
             continue
+        fetch_fn = fetch
+        if key == "bids_sam":
+            # Few requests allowed per day: check once a day, starting a little before the last good check.
+            last = conn.execute("SELECT MAX(started) FROM runs WHERE source='bids_sam' AND ok=1").fetchone()[0]
+            if last and last[:10] == date.today().isoformat() and not only:
+                continue
+            since = date.fromisoformat(last[:10]) - timedelta(days=2) if last else None
+            fetch_fn = lambda c, since=since: sam.fetch(c, since=since)  # noqa: E731
         started = now()
         stats = {"source": key, "fetched": 0, "new": 0, "updated": 0, "relevant": 0, "ok": True, "message": ""}
         try:
-            for b in fetch(cfg):
+            for b in fetch_fn(cfg):
                 stats["fetched"] += 1
                 bid_id, outcome = upsert(conn, b, cfg, keep_irrelevant=keep_all)
                 if outcome in ("new", "updated"):

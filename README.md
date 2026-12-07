@@ -125,7 +125,7 @@ The **Bids** page tracks work you bid on rather than call on.
 
 | Source | How | Setup |
 |---|---|---|
-| Federal (SAM.gov) | Official API: Florida opportunities under waste/site-work NAICS codes, plus titles with dumpster/debris/hauling words | Free key: sam.gov → Account Details → Public API Key → `SAM_API_KEY` in `.env`, then `bids.sam.enabled: true` |
+| Federal (SAM.gov) | Official API: one search a day for every new Florida notice, then matched here on title words, NAICS codes and location | Free key: sam.gov → Account Details → Public API Key → `SAM_API_KEY` in `.env`, then `bids.sam.enabled: true`. The key works before your business registration is done, but is limited to 10 requests a day until your account has a role at a registered entity; this uses 1–4. Keys expire every 90 days |
 | County, city and school bids | **Bid-alert emails.** Sarasota County and the City of Sarasota post on OpenGov (behind a bot check), Manatee County and Venice on DemandStar (login), Sarasota schools on Bonfire. All of them email free alerts to registered vendors | Make a mailbox just for bids (a Gmail works), register on each portal listed on the Bids page with commodity codes for roll-off / waste hauling / debris / demolition, point the alerts at that mailbox, set `BIDS_IMAP_USER` / `BIDS_IMAP_PASSWORD` (Gmail: app password), then `bids.inbox.enabled: true` |
 | Anything else | Add by hand (newspaper legal ads, a call from a buyer) | — |
 
