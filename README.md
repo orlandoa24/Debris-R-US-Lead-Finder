@@ -23,6 +23,7 @@ list, because that's the week they'll order a can.
 | **Fleet** | Your 4×10, 15×20, 13×30: on rent, booked, available, and how many hot leads want each size. Flags overdue pickups |
 | **Quote** | Price calculator using your rates ($350/$450/$550, tons included, $85/ton, $15/day) |
 | **Import** | Upload any permit CSV (Palmetto, Venice, public-records responses) |
+| **Settings** | Prices, fleet, your costs, update times, morning email, backups, sign out. Works from the iPad |
 | **Sources** | Run scrapes on demand, see run history, re-score after editing settings |
 
 ### Data sources
@@ -57,17 +58,62 @@ python -m debris_leads serve                            # open http://127.0.0.1:
 ```
 
 Daily use: `python -m debris_leads daily` scrapes, checks the weather and sends the email digest.
-Schedule it with cron or Windows Task Scheduler for about 6am, or use Docker below, which schedules itself.
+To have it run by itself and open as an iPad app, use the private server setup below.
 
-## Run it 24/7 (Docker on any small VPS, ~$6/mo)
+## Use it every day on your iPad (private, updates itself)
 
+This setup runs the platform on a small always-on cloud server and opens it on your iPad as a home-screen
+app with its own icon. Nobody else can reach it, and you never need Python. It checks for new permits and
+bids twice a day, at 6:15am and 1:15pm (you can change the times in **Settings**). It then sends the morning
+email and backs up the data.
+
+**Why twice a day and not weekly:** a permit often goes from approved to issued in a few days, and the
+*Call now* list matters most the morning it changes. A weekly check would miss most of those windows.
+
+### 1. Rent a small server (one time, ~10 minutes)
+Any Ubuntu 24.04 server with **2 GB of memory** works. DigitalOcean, Hetzner, Vultr and Linode all have one
+for roughly $5–12 a month. The scraper runs a real web browser, so skip 1 GB plans. Create it with
+Ubuntu 24.04 and log in from a terminal (`ssh root@<server-ip>`). Each provider's dashboard shows the
+command.
+
+### 2. Make a free Tailscale account (keeps the app private)
+Tailscale is a private network between your own devices. It gives the app a secure `https://` address that
+only your devices can open, with no domain to buy.
+1. Sign up at <https://login.tailscale.com> (a Google or Microsoft login works).
+2. Turn on secure addresses: **DNS** page → **Enable HTTPS** (MagicDNS should already be on).
+3. **Settings → Keys → Generate auth key**. Keep it for step 3.
+
+### 3. Install the app on the server
 ```bash
-cp config.example.yaml config.yaml && cp .env.example .env   # set DASHBOARD_PASSWORD!
-docker compose up -d --build
+git clone -b claude/keen-cori-t4d09m https://github.com/orlandoa24/Debris-R-US-Lead-Finder.git
+cd Debris-R-US-Lead-Finder
+./deploy/setup-server.sh
 ```
+(`-b claude/keen-cori-t4d09m` picks the branch the platform lives on. Drop it once that branch is merged
+into `main`.) GitHub will ask for your username and a **personal access token** as the password, because the repository
+is private (GitHub → Settings → Developer settings → Personal access tokens). The script installs Docker,
+asks for the Tailscale key and an app password, and starts everything. The first update pulls 30 days of
+permits and takes 30–45 minutes.
 
-The container serves the dashboard on port 8000 and scrapes at 6:15am and 1:15pm Eastern
-(`SCRAPE_TIMES` in `.env`). Data lives in `./data/leads.db` (SQLite: back it up).
+### 4. Put it on the iPad
+1. Install **Tailscale** from the App Store, sign in with the same account, and leave it switched on.
+2. In **Safari**, open `https://debris-leads.<your-tailnet>.ts.net`. The exact address is on the
+   Tailscale *Machines* page.
+3. Sign in with your app password. You'll stay signed in for 6 months.
+4. Tap **Share → Add to Home Screen**. It now opens full-screen like an app and refreshes itself when you come
+   back to it.
+
+Your iPhone and computer work the same way: install Tailscale, then open the address. Tapping a phone number
+on the iPad calls through your iPhone (FaceTime/Continuity).
+
+### Keeping it running
+- **Settings page:** prices, fleet, your costs (landfill $/ton, truck $/hour…), update times, the morning email.
+- **Backups:** a copy of the database is kept every day for 14 days in `data/backups/`. **Settings →
+  Download a backup** saves one to your iPad or computer.
+- **New version of the code:** `./deploy/update.sh` on the server. Your data and settings are kept.
+- **Logs:** `docker compose logs -f leads`.
+- **On an office computer instead of a cloud server:** `docker compose -f docker-compose.local.yml up -d --build`,
+  then open `http://<that-computer>:8000` on the office Wi-Fi. That computer has to stay on.
 
 ---
 

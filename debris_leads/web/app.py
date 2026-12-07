@@ -1,13 +1,16 @@
 """Dashboard: FastAPI + server-rendered Jinja templates."""
 from __future__ import annotations
 
-import base64
+import hashlib
+import hmac
 import re
+import time
 import csv
 import json
 import io
 import os
 import secrets
+import sqlite3
 import threading
 from datetime import date, timedelta
 from pathlib import Path
@@ -20,7 +23,7 @@ from fastapi.templating import Jinja2Templates
 
 from .. import db, outreach, pipeline, queries, storm
 from ..classify import STAGE_LABELS
-from ..config import config_path, load_config
+from ..config import config_path, data_dir, load_config, settings_path
 from ..estimate import quote as price_quote
 
 HERE = Path(__file__).parent
@@ -51,28 +54,107 @@ _scrape_state: dict = {"running": False, "last": None, "results": []}
 
 
 # ---------------------------------------------------------------------------- auth
+# Set DASHBOARD_PASSWORD to require sign-in (always do this on a server). A signed cookie keeps the
+# iPad home-screen app signed in for 180 days; changing the password signs every device out.
+SESSION_COOKIE = "dl_session"
+SESSION_DAYS = 180
+OPEN_PATHS = ("/login", "/static/", "/manifest.webmanifest", "/sw.js", "/favicon.ico", "/healthz")
+
+
+def _secret() -> bytes:
+    env = os.environ.get("SECRET_KEY")
+    if env:
+        return env.encode()
+    f = data_dir() / ".secret_key"
+    if not f.exists():
+        f.write_text(secrets.token_hex(32))
+        f.chmod(0o600)
+    return f.read_text().strip().encode()
+
+
+def _sign(expiry: int, pw: str) -> str:
+    msg = f"{expiry}:{hashlib.sha256(pw.encode()).hexdigest()}".encode()
+    return hmac.new(_secret(), msg, hashlib.sha256).hexdigest()
+
+
+def _session_ok(request: Request, pw: str) -> bool:
+    raw = request.cookies.get(SESSION_COOKIE, "")
+    exp, _, sig = raw.partition(".")
+    if not exp.isdigit() or int(exp) < time.time():
+        return False
+    return secrets.compare_digest(sig, _sign(int(exp), pw))
+
+
 @app.middleware("http")
-async def basic_auth(request: Request, call_next):
-    """Set DASHBOARD_PASSWORD (and optionally DASHBOARD_USER) to require a login when hosted online."""
+async def require_login(request: Request, call_next):
     pw = os.environ.get("DASHBOARD_PASSWORD")
-    if pw and not request.url.path.startswith("/static"):
-        user = os.environ.get("DASHBOARD_USER", "admin")
-        hdr = request.headers.get("authorization", "")
-        ok = False
-        if hdr.lower().startswith("basic "):
-            try:
-                u, _, p = base64.b64decode(hdr[6:]).decode().partition(":")
-                ok = secrets.compare_digest(u, user) and secrets.compare_digest(p, pw)
-            except Exception:
-                ok = False
-        if not ok:
-            return Response("Login required", status_code=401, headers={"WWW-Authenticate": 'Basic realm="leads"'})
+    path = request.url.path
+    if pw and not path.startswith(OPEN_PATHS) and not _session_ok(request, pw):
+        if request.method == "GET" and not path.startswith("/api/"):
+            return RedirectResponse(f"/login?next={quote(str(request.url.path))}", status_code=303)
+        return Response("Sign in required", status_code=401)
     return await call_next(request)
+
+
+_failed_logins: dict[str, float] = {}
+
+
+@app.get("/login", response_class=HTMLResponse)
+def login_page(request: Request, next: str = "/", error: str = ""):
+    return templates.TemplateResponse(request, "login.html", {"request": request, "cfg": load_config(), "next": next,
+                                                              "error": error, "scrape": _scrape_state})
+
+
+@app.post("/login")
+def login_submit(request: Request, password: str = Form(...), next: str = Form("/")):
+    pw = os.environ.get("DASHBOARD_PASSWORD", "")
+    ip = request.client.host if request.client else "?"
+    if time.time() - _failed_logins.get(ip, 0) < 2:   # slow down guessing
+        time.sleep(2)
+    if not pw or not secrets.compare_digest(password, pw):
+        _failed_logins[ip] = time.time()
+        return RedirectResponse(f"/login?error=1&next={quote(next)}", status_code=303)
+    exp = int(time.time()) + SESSION_DAYS * 86400
+    target = next if next.startswith("/") and not next.startswith("//") else "/"
+    r = RedirectResponse(target, status_code=303)
+    r.set_cookie(SESSION_COOKIE, f"{exp}.{_sign(exp, pw)}", max_age=SESSION_DAYS * 86400, httponly=True,
+                 samesite="lax", secure=request.url.scheme == "https" or
+                 request.headers.get("x-forwarded-proto") == "https")
+    return r
+
+
+@app.get("/logout")
+def logout():
+    r = RedirectResponse("/login", status_code=303)
+    r.delete_cookie(SESSION_COOKIE)
+    return r
+
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+def _last_update() -> str | None:
+    with db.session() as conn:
+        r = conn.execute("SELECT MAX(finished) FROM runs WHERE ok=1 AND source NOT LIKE 'bids_%'").fetchone()
+    return r[0] if r else None
+
+
+def _ago(ts: str | None) -> str:
+    if not ts:
+        return "never"
+    from datetime import datetime
+    mins = int((datetime.now() - datetime.fromisoformat(ts)).total_seconds() // 60)
+    return "just now" if mins < 2 else f"{mins} min ago" if mins < 60 else \
+        f"{mins // 60} h ago" if mins < 48 * 60 else f"{mins // 1440} days ago"
 
 
 def ctx(request: Request, **kw):
     cfg = load_config()
-    return {"request": request, "cfg": cfg, "scrape": _scrape_state, **kw}
+    last = _last_update()
+    return {"request": request, "cfg": cfg, "scrape": _scrape_state, "last_update": last,
+            "last_update_ago": _ago(last), **kw}
 
 
 def _bids_due_soon(conn):
@@ -468,3 +550,115 @@ def bids_refresh():
     if not _bid_state["running"]:
         threading.Thread(target=_bid_worker, daemon=True).start()
     return RedirectResponse("/bids?msg=Checking+SAM.gov+and+the+bid+mailbox+now.+Refresh+in+a+minute.", status_code=303)
+
+
+# ---------------------------------------------------------------------------- iPad / home-screen app
+@app.get("/manifest.webmanifest")
+def manifest():
+    name = load_config()["business"].get("name", "Lead Finder")
+    return JSONResponse({
+        "name": f"{name} Lead Finder", "short_name": "Leads", "start_url": "/", "scope": "/", "display": "standalone",
+        "orientation": "any", "background_color": "#f4f5f2", "theme_color": "#155233",
+        "icons": [{"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+                  {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}],
+    }, media_type="application/manifest+json")
+
+
+@app.get("/sw.js")
+def service_worker():
+    return Response((HERE / "static" / "sw.js").read_text(), media_type="application/javascript",
+                    headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+
+@app.get("/favicon.ico")
+def favicon():
+    return Response((HERE / "static" / "icons" / "favicon-32.png").read_bytes(), media_type="image/png")
+
+
+# ---------------------------------------------------------------------------- settings
+def _num(v: str, cast=float):
+    v = (v or "").strip().replace("$", "").replace(",", "")
+    return cast(float(v)) if v else None
+
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request, msg: str = ""):
+    from ..bids.pricing import costs
+    cfg = load_config()
+    backups = sorted((data_dir() / "backups").glob("leads-*.db"), reverse=True)[:5] if (data_dir() / "backups").exists() else []
+    return templates.TemplateResponse(request, "settings.html", ctx(
+        request, msg=msg, costs=costs(cfg), schedule=_schedule_times(cfg), backups=[b.name for b in backups],
+        saved_to=str(settings_path()), signed_in=bool(os.environ.get("DASHBOARD_PASSWORD"))))
+
+
+def _schedule_times(cfg: dict) -> list[str]:
+    from ..scheduler import schedule_times
+    return schedule_times(cfg)
+
+
+@app.post("/settings")
+async def settings_save(request: Request):
+    import yaml
+    form = await request.form()
+    f = {k: str(v) for k, v in form.items()}
+    path = config_path()
+    with open(path, encoding="utf-8") as fh:
+        raw = yaml.safe_load(fh) or {}
+    biz = raw.setdefault("business", {})
+    for k in ("name", "phone", "email"):
+        if f.get(f"business.{k}", "").strip():
+            biz[k] = f[f"business.{k}"].strip()
+    if _num(f.get("business.trucks", ""), int) is not None:
+        biz["trucks"] = _num(f["business.trucks"], int)
+    if _num(f.get("business.expected_win_rate", "")) is not None:
+        biz["expected_win_rate"] = round(_num(f["business.expected_win_rate"]) / 100, 3)
+    pricing = raw.setdefault("pricing", {})
+    for k, cast in (("extra_ton", float), ("extra_day", float), ("included_days", int)):
+        if _num(f.get(f"pricing.{k}", ""), cast) is not None:
+            pricing[k] = _num(f[f"pricing.{k}"], cast)
+    sizes = pricing.setdefault("sizes", {})
+    fleet = raw.setdefault("fleet", {})
+    for size in list(load_config()["fleet"]):
+        spec = sizes.setdefault(size, {})
+        if _num(f.get(f"size.{size}.price", "")) is not None:
+            spec["price"] = _num(f[f"size.{size}.price"])
+        if _num(f.get(f"size.{size}.tons", "")) is not None:
+            spec["included_tons"] = _num(f[f"size.{size}.tons"])
+        if _num(f.get(f"fleet.{size}", ""), int) is not None:
+            fleet[size] = _num(f[f"fleet.{size}"], int)
+    costs = raw.setdefault("costs", {})
+    for k in ("truck_hour", "disposal_per_ton", "can_day", "service_minutes", "dump_minutes", "avg_mph",
+              "landfill_extra_miles", "truck_hours_per_week", "margin_pct"):
+        if _num(f.get(f"costs.{k}", "")) is not None:
+            costs[k] = _num(f[f"costs.{k}"])
+    times = [t.strip() for t in f.get("schedule.times", "").split(",") if re.fullmatch(r"\d{1,2}:\d{2}", t.strip())]
+    if times:
+        raw.setdefault("schedule", {})["times"] = times
+    dg = raw.setdefault("digest", {})
+    dg["enabled"] = "digest.enabled" in f
+    if f.get("digest.to", "").strip():
+        dg["to"] = [x.strip() for x in f["digest.to"].split(",") if x.strip()]
+    target = settings_path()
+    header = ("# Saved by the Settings page. Edit here or in the app.\n"
+              "# Sections not listed here come from config.example.yaml.\n")
+    target.write_text(header + yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    load_config.cache_clear()
+
+    def _rescore():
+        with db.session() as conn:
+            pipeline.rescore_all(conn, load_config())
+    threading.Thread(target=_rescore, daemon=True).start()
+    return RedirectResponse("/settings?msg=Saved.+Quotes+and+scores+are+being+updated.", status_code=303)
+
+
+@app.get("/backup")
+def backup_download():
+    """A consistent copy of the database to save somewhere safe."""
+    import tempfile
+    tmp = Path(tempfile.mkdtemp()) / f"leads-{date.today().isoformat()}.db"
+    with db.session() as conn:
+        dst = sqlite3.connect(tmp)
+        conn.backup(dst)
+        dst.close()
+    return Response(tmp.read_bytes(), media_type="application/octet-stream",
+                    headers={"Content-Disposition": f'attachment; filename="{tmp.name}"'})

@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1>Settings</h1>
+{% if msg %}<div class="banner info">{{ msg }}</div>{% endif %}
+<form method="post" action="/settings" class="settings">
+
+<div class="grid2">
+<section class="card">
+  <h2>Business</h2>
+  <label>Company name <input name="business.name" value="{{ cfg.business.name }}"></label>
+  <label>Phone (used in call/text/email scripts) <input name="business.phone" value="{{ cfg.business.phone }}" inputmode="tel"></label>
+  <label>Email <input name="business.email" value="{{ cfg.business.email }}" inputmode="email"></label>
+  <label>Trucks <input name="business.trucks" value="{{ cfg.business.trucks }}" inputmode="numeric"></label>
+  <label>Win rate on ready-to-issue leads (%) <input name="business.expected_win_rate" value="{{ ((cfg.business.expected_win_rate or 0.25) * 100)|round|int }}" inputmode="decimal">
+    <span class="small muted">Fleet warnings use this to guess how many jobs you'll actually land.</span></label>
+</section>
+
+<section class="card">
+  <h2>Prices <small>what customers pay</small></h2>
+  <table class="small">
+    <tr><th>Size</th><th>Price</th><th>Tons included</th><th>Cans owned</th></tr>
+    {% for size in cfg.fleet %}
+    <tr><td><b>{{ size }}-yard</b></td>
+      <td><input name="size.{{ size }}.price" value="{{ cfg.pricing.sizes[size].price }}" inputmode="decimal"></td>
+      <td><input name="size.{{ size }}.tons" value="{{ cfg.pricing.sizes[size].included_tons }}" inputmode="decimal"></td>
+      <td><input name="fleet.{{ size }}" value="{{ cfg.fleet[size] }}" inputmode="numeric"></td></tr>
+    {% endfor %}
+  </table>
+  <div class="row3">
+    <label>Each extra ton ($) <input name="pricing.extra_ton" value="{{ cfg.pricing.extra_ton }}" inputmode="decimal"></label>
+    <label>Each extra day ($) <input name="pricing.extra_day" value="{{ cfg.pricing.extra_day }}" inputmode="decimal"></label>
+    <label>Days included <input name="pricing.included_days" value="{{ cfg.pricing.included_days }}" inputmode="numeric"></label>
+  </div>
+</section>
+</div>
+
+<div class="grid2">
+<section class="card">
+  <h2>Your costs <small>used by the bid calculator</small></h2>
+  <div class="row2">
+    <label>Landfill fee per ton ($) <input name="costs.disposal_per_ton" value="{{ costs.disposal_per_ton|round(2) }}" inputmode="decimal"></label>
+    <label>Truck cost per hour ($) <input name="costs.truck_hour" value="{{ costs.truck_hour|round(2) }}" inputmode="decimal">
+      <span class="small muted">Driver, fuel, insurance, maintenance, truck payment</span></label>
+    <label>Container wear per can per day ($) <input name="costs.can_day" value="{{ costs.can_day|round(2) }}" inputmode="decimal"></label>
+    <label>Target margin on bids (%) <input name="costs.margin_pct" value="{{ costs.margin_pct|round(1) }}" inputmode="decimal"></label>
+    <label>Minutes on site per pull <input name="costs.service_minutes" value="{{ costs.service_minutes|round|int }}" inputmode="numeric"></label>
+    <label>Minutes at the landfill per load <input name="costs.dump_minutes" value="{{ costs.dump_minutes|round|int }}" inputmode="numeric"></label>
+    <label>Average driving speed (mph) <input name="costs.avg_mph" value="{{ costs.avg_mph|round|int }}" inputmode="numeric"></label>
+    <label>Extra miles to the landfill and back <input name="costs.landfill_extra_miles" value="{{ costs.landfill_extra_miles|round|int }}" inputmode="numeric"></label>
+    <label>Hours each truck can run per week <input name="costs.truck_hours_per_week" value="{{ costs.truck_hours_per_week|round|int }}" inputmode="numeric"></label>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Updates</h2>
+  <label>Check for new permits and bids at (24-hour, Eastern; separate with commas)
+    <input name="schedule.times" value="{{ schedule|join(', ') }}"></label>
+  <p class="small muted">Twice a day is recommended. Permits often go from approved to issued in a few days, and the
+    "Call now" list is most useful the morning it changes. Last update: <b>{{ last_update_ago }}</b>.</p>
+  <label class="check"><input type="checkbox" name="digest.enabled" {{ 'checked' if cfg.digest.enabled }}> Email me a summary each morning</label>
+  <label>Send it to (separate with commas) <input name="digest.to" value="{{ (cfg.digest.to or [])|join(', ') }}" inputmode="email"></label>
+  <p class="small muted">Email also needs the sending account's app password in the server's <code>.env</code> (SMTP_PASSWORD).</p>
+</section>
+</div>
+
+<div class="savebar"><button class="btn">Save settings</button></div>
+</form>
+
+<div class="grid2">
+<section class="card">
+  <h2>Backups</h2>
+  <p class="small">The server keeps a copy of your data each day for {{ 14 }} days. You can also download one to keep.</p>
+  {% if backups %}<ul class="small">{% for b in backups %}<li>{{ b }}</li>{% endfor %}</ul>{% endif %}
+  <a class="btn ghost" href="/backup">Download a backup now</a>
+</section>
+<section class="card">
+  <h2>This device</h2>
+  {% if signed_in %}<p class="small">Signed in. You'll stay signed in for 6 months on this device.</p>
+  <a class="btn ghost" href="/logout">Sign out</a>
+  {% else %}<p class="small warn">No password set. Fine on your own computer, but set <code>DASHBOARD_PASSWORD</code> on the server.</p>{% endif %}
+  <p class="small muted">Settings are saved to <code>{{ saved_to }}</code>.</p>
+</section>
+</div>
+{% endblock %}

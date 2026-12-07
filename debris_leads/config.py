@@ -12,14 +12,20 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def config_path() -> Path:
+    """DEBRIS_CONFIG, else data/config.yaml (what the Settings page saves), else config.yaml, else the example."""
     env = os.environ.get("DEBRIS_CONFIG")
     if env:
         return Path(env)
-    for name in ("config.yaml", "config.example.yaml"):
-        p = ROOT / name
+    for p in (data_dir() / "config.yaml", ROOT / "config.yaml", ROOT / "config.example.yaml"):
         if p.exists():
             return p
     raise FileNotFoundError("No config.yaml or config.example.yaml found")
+
+
+def settings_path() -> Path:
+    """Where the Settings page writes: the active config unless that's the shipped example."""
+    p = config_path()
+    return data_dir() / "config.yaml" if p.resolve() == (ROOT / "config.example.yaml").resolve() else p
 
 
 def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:

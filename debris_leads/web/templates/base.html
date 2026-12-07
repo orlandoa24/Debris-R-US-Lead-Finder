@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+{% include "_head_app.html" %}
 <title>{% block title %}Lead Finder{% endblock %} · {{ cfg.business.name }}</title>
 <link rel="stylesheet" href="/static/style.css">
 </head>
@@ -18,7 +19,9 @@
     <a href="/quote" class="{{ 'on' if request.url.path.startswith('/quote') }}">Quote</a>
     <a href="/import" class="{{ 'on' if request.url.path.startswith('/import') }}">Import</a>
     <a href="/runs" class="{{ 'on' if request.url.path.startswith('/runs') }}">Sources{% if scrape.running %} <span class="pulse">●</span>{% endif %}</a>
+    <a href="/settings" class="{{ 'on' if request.url.path.startswith('/settings') }}">Settings</a>
   </nav>
+  <a class="updated" href="/runs" title="Last successful permit update">{% if scrape.running %}Updating…{% else %}Updated {{ last_update_ago }}{% endif %}</a>
 </header>
 <main>
 {% block content %}{% endblock %}
@@ -29,6 +32,13 @@ document.querySelectorAll('[data-copy]').forEach(b => b.addEventListener('click'
   const t = document.getElementById(b.dataset.copy).innerText;
   navigator.clipboard.writeText(t).then(() => { const o = b.innerText; b.innerText = 'Copied ✓'; setTimeout(() => b.innerText = o, 1500); });
 }));
+if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(() => {}); }
+// Home-screen app: reload when reopened after a while, so you never look at stale leads.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = Date.now(); }
+  else if (hiddenAt && Date.now() - hiddenAt > 15 * 60 * 1000 && !document.querySelector('form :focus')) { location.reload(); }
+});
 </script>
 </body>
 </html>

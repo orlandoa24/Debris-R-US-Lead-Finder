@@ -38,7 +38,8 @@ def test_contract_pricing_math(cfg):
 
 
 def test_pricing_warns_when_disposal_unset(cfg):
-    r = pricing.price_contract(cfg)
+    assert pricing.costs(cfg)["disposal_per_ton"] == 65
+    r = pricing.price_contract({**cfg, "costs": {**cfg["costs"], "disposal_per_ton": 0}})
     assert any("Disposal" in w for w in r["warnings"])
 
 

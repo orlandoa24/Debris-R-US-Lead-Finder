@@ -1,0 +1,9 @@
+.git
+.venv
+data
+tailscale-state
+screenshots
+.env
+config.yaml
+**/__pycache__
+.pytest_cache

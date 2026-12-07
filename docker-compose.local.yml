@@ -1,0 +1,12 @@
+# Plain setup: serves http://<this computer>:8000 on your local network (e.g. an office PC or Mac mini
+# that stays on). For anything reachable from the internet, use docker-compose.yml (Tailscale) instead.
+#
+#   docker compose -f docker-compose.local.yml up -d --build
+services:
+  leads:
+    build: .
+    ports: ["8000:8000"]
+    volumes:
+      - ./data:/app/data
+    env_file: .env
+    restart: unless-stopped

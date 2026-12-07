@@ -151,3 +151,32 @@ tr.bid-lost td, tr.bid-pass td { opacity: .55; }
 ul.bids-soon { list-style: none; padding: 0; margin: 0; }
 ul.bids-soon li { padding: 6px 0; border-bottom: 1px solid var(--line); }
 .btn { white-space: nowrap; }
+
+/* iPad / home-screen app */
+.top { padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(18px, env(safe-area-inset-right)); }
+.top .updated { margin-left: auto; color: #b9dcc7; font-size: 12px; white-space: nowrap; }
+@media (max-width: 1100px) {
+  .top { gap: 8px 14px; }
+  .top nav { order: 3; width: 100%; overflow-x: auto; flex-wrap: nowrap; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .top nav::-webkit-scrollbar { display: none; }
+  .top nav a { padding: 8px 12px; white-space: nowrap; }
+}
+@media (pointer: coarse) {
+  .btn { padding: 10px 16px; font-size: 15px; }
+  .btn.small { padding: 6px 11px; font-size: 13px; }
+  select, input, textarea { font-size: 16px; }   /* stops iOS zooming into fields */
+  td { padding: 10px 8px; }
+}
+.login-body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.login { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 12px; text-align: center; align-items: center; }
+.login img { border-radius: 16px; }
+.login input { width: 100%; padding: 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 17px; }
+.login .btn { width: 100%; padding: 12px; font-size: 16px; }
+.settings label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin-bottom: 10px; }
+.settings label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--ink); font-size: 14px; }
+.settings input:not([type=checkbox]) { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; color: var(--ink); width: 100%; }
+.settings table input { max-width: 110px; }
+.settings .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 14px; }
+.settings .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 14px; margin-top: 12px; }
+.savebar { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom)); background: linear-gradient(transparent, var(--bg) 35%); margin-bottom: 16px; }
+.savebar .btn { padding: 12px 28px; font-size: 16px; }

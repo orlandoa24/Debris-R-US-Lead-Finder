@@ -159,11 +159,11 @@ digest:
   smtp_user: "you@gmail.com"
   min_score: 50
 
-# Your costs, used by the bid pricing calculator (Bids → Price it). These are placeholders: put in your
-# real numbers. disposal_per_ton especially: check the current tipping fee where you dump.
+# Your costs, used by the bid pricing calculator (Bids → Price it). The landfill fee is yours; the rest are
+# placeholders until you put in your real numbers. Easiest to edit on the Settings page.
 costs:
   truck_hour: 95             # driver + fuel + insurance + maintenance + truck payment, per truck-hour
-  disposal_per_ton: 0        # landfill / transfer-station fee per ton. SET THIS.
+  disposal_per_ton: 65       # landfill fee per ton
   can_day: 4                 # container wear + depreciation per can per day
   service_minutes: 35        # on-site time per pull
   dump_minutes: 25           # time at the landfill per load

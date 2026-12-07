@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+{% include "_head_app.html" %}
+<title>Sign in · {{ cfg.business.name }}</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="login-body">
+<form method="post" action="/login" class="login card">
+  <img src="/static/icons/icon-192.png" alt="" width="72" height="72">
+  <h1>{{ cfg.business.name }} <small>Lead Finder</small></h1>
+  {% if error %}<p class="bad">That password didn't match. Try again.</p>{% endif %}
+  <input type="hidden" name="next" value="{{ next }}">
+  <input type="password" name="password" placeholder="Password" autocomplete="current-password" autofocus required>
+  <button class="btn">Sign in</button>
+  <p class="small muted">You'll stay signed in on this device for 6 months.</p>
+</form>
+</body>
+</html>
