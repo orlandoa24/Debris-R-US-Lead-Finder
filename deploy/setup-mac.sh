@@ -231,6 +231,9 @@ else
   FV="Turn on automatic login so it starts after a restart: System Preferences → Users & Groups → Login Options."
 fi
 
+IPAD_URL="$URL"
+[ -n "$IPAD_URL" ] || IPAD_URL="https://<this Mac's Tailscale name>.ts.net  (run this installer again after installing Tailscale)"
+
 cat <<EOF
 
 ────────────────────────────────────────────────────────────
@@ -239,7 +242,7 @@ cat <<EOF
  starts now and takes 30–45 minutes.
 
  On the iPad: open Tailscale (switch on), then in Safari go to
-   ${URL:-https://<this Mac's Tailscale name>.ts.net   (run this again after installing Tailscale)}
+   $IPAD_URL
  sign in, then Share → Add to Home Screen.
 
  Keep in mind:

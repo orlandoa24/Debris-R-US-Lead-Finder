@@ -70,6 +70,31 @@ email and backs up the data.
 **Why twice a day and not weekly:** a permit often goes from approved to issued in a few days, and the
 *Call now* list matters most the morning it changes. A weekly check would miss most of those windows.
 
+### Option A: a Mac you already have (stays on, macOS 12 or newer)
+1. **Tailscale on the Mac.** Download the Mac app from tailscale.com/download, sign in, and turn on
+   *Launch at login* in its menu-bar menu. In the Tailscale admin console, under **DNS**, turn on
+   **MagicDNS** and **HTTPS Certificates**.
+2. **Run the installer.** Open Terminal (Applications → Utilities), paste this line and press Return:
+
+   ```bash
+   bash -c "$(curl -fsSL https://raw.githubusercontent.com/orlandoa24/Debris-R-US-Lead-Finder/claude/keen-cori-t4d09m/deploy/setup-mac.sh)"
+   ```
+
+   It installs everything into `~/DebrisLeads` and asks for:
+   - an app password
+   - optionally, your SAM.gov key, the bid mailbox's Gmail App Password, and a Sarasota County Citizen
+     Access login
+
+   It also asks for your Mac password twice: once to install Python, and once to keep the Mac awake.
+   At the end it prints the iPad address.
+3. **Automatic login.** Turn it on under System Preferences → Users & Groups → Login Options, so the app
+   comes back after a power outage. This isn't available when FileVault is on.
+4. **The iPad:** do step 4 below.
+
+To update later, paste the same line again. Your data and passwords are kept. The log is at
+`~/DebrisLeads/data/logs/app.log`.
+
+### Option B: a rented cloud server
 ### 1. Rent a small server (one time, ~10 minutes)
 Any Ubuntu 24.04 server with **2 GB of memory** works. DigitalOcean, Hetzner, Vultr and Linode all have one
 for roughly $5–12 a month. The scraper runs a real web browser, so skip 1 GB plans. Create it with
