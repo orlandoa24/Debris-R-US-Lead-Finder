@@ -27,7 +27,7 @@ VENV="$HOME_DIR/venv"
 ENVF="$HOME_DIR/.env"
 LABEL="com.debrisrus.leadfinder"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
-TS="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
+TS_APP="/Applications/Tailscale.app/Contents/MacOS/Tailscale"
 PORT=8000
 
 say()  { printf '\n\033[1m%s\033[0m\n' "$*"; }
@@ -221,13 +221,17 @@ fi
 # Tailscale: use the Mac app if it's installed. Otherwise (e.g. macOS 12, where the current app won't install)
 # build Tailscale's open-source command-line version, which runs at boot as a system service.
 TS_CLI_VERSION="v1.94.2"     # newest release that builds with Go 1.25, the last Go for macOS 12
-TS_NOTE='In the Tailscale menu-bar app, turn on "Launch at login".'
-if [ ! -x "$TS" ]; then
-  TS="/usr/local/bin/tailscale"
-  TS_NOTE="Tailscale runs as a system service and starts by itself when the Mac turns on."
+# The app counts only if it actually runs: on macOS 12 the current app is installed fine but crashes.
+TS="/usr/local/bin/tailscale"
+TS_NOTE="Tailscale runs as a system service and starts by itself when the Mac turns on."
+if [ -x "$TS_APP" ] && bash -c '"$0" version >/dev/null; exit $?' "$TS_APP" >/dev/null 2>&1; then
+  TS="$TS_APP"
+  TS_NOTE='In the Tailscale menu-bar app, turn on "Launch at login".'
+elif [ -d /Applications/Tailscale.app ]; then
+  warn "The Tailscale app in Applications doesn't run on this macOS. You can drag it to the Trash."
 fi
-if [ ! -x "$TS" ] || [ ! -x /usr/local/bin/tailscaled ]; then
-  echo "  The Tailscale app isn't on this Mac, so I'll set up Tailscale's command-line version."
+if [ "$TS" = "/usr/local/bin/tailscale" ] && { [ ! -x /usr/local/bin/tailscale ] || [ ! -x /usr/local/bin/tailscaled ]; }; then
+  echo "  Setting up Tailscale's command-line version (works on macOS 12)."
   echo "  This downloads Go and builds Tailscale: about 5–15 minutes on an older Mac."
   arch="$(uname -m)"; [ "$arch" = "x86_64" ] && arch=amd64
   B="$HOME_DIR/build"; rm -rf "$B"; mkdir -p "$B"
