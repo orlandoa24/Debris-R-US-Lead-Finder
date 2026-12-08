@@ -37,8 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("bids")
     ap.add_argument("-v", "--verbose", action="store_true")
     args = ap.parse_args(argv)
+    from . import keys
     from .config import load_env_file
     load_env_file()
+    keys.load_saved()
 
     logging.basicConfig(level=logging.DEBUG if args.verbose else logging.INFO,
                         format="%(asctime)s %(levelname)s %(name)s: %(message)s")

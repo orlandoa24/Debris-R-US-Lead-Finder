@@ -153,8 +153,9 @@ def _ago(ts: str | None) -> str:
 def ctx(request: Request, **kw):
     cfg = load_config()
     last = _last_update()
+    from ..health import safe_issues
     return {"request": request, "cfg": cfg, "scrape": _scrape_state, "last_update": last,
-            "last_update_ago": _ago(last), **kw}
+            "last_update_ago": _ago(last), "alerts": safe_issues(cfg), **kw}
 
 
 def _bids_due_soon(conn):
@@ -585,10 +586,15 @@ def _num(v: str, cast=float):
 def settings_page(request: Request, msg: str = ""):
     from ..bids.pricing import costs
     cfg = load_config()
+    from .. import keys
     backups = sorted((data_dir() / "backups").glob("leads-*.db"), reverse=True)[:5] if (data_dir() / "backups").exists() else []
+    with db.session() as conn:
+        keystate = {k: keys.describe(k, keys.saved_on(conn, k)) for k in keys.FIELDS}
     return templates.TemplateResponse(request, "settings.html", ctx(
         request, msg=msg, costs=costs(cfg), schedule=_schedule_times(cfg), backups=[b.name for b in backups],
-        saved_to=str(settings_path()), signed_in=bool(os.environ.get("DASHBOARD_PASSWORD"))))
+        saved_to=str(settings_path()), signed_in=bool(os.environ.get("DASHBOARD_PASSWORD")),
+        keystate=keystate, mailbox=os.environ.get("BIDS_IMAP_USER", ""),
+        srqco_user=os.environ.get("SARASOTA_COUNTY_ACA_USER", "")))
 
 
 def _schedule_times(cfg: dict) -> list[str]:
@@ -638,6 +644,30 @@ async def settings_save(request: Request):
     dg["enabled"] = "digest.enabled" in f
     if f.get("digest.to", "").strip():
         dg["to"] = [x.strip() for x in f["digest.to"].split(",") if x.strip()]
+
+    # Connections and keys. Keys go to data/keys.env, never into config.yaml.
+    from .. import keys
+    if "keys_section" in f:
+        bids = raw.setdefault("bids", {})
+        for name in ("sam", "inbox"):
+            bids.setdefault(name, {})["enabled"] = f"bids.{name}.enabled" in f
+        reg = f.get("bids.sam.registration_expires", "").strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", reg):
+            bids["sam"]["registration_expires"] = reg
+        else:
+            bids["sam"].pop("registration_expires", None)
+        raw.setdefault("sources", {}).setdefault("sarasota_county", {})["enabled"] = "sources.sarasota_county.enabled" in f
+        updates = {k[4:]: v for k, v in f.items() if k.startswith("key.")}
+        if updates.get("BIDS_IMAP_PASSWORD", "").strip():
+            updates["BIDS_IMAP_PASSWORD"] = updates["BIDS_IMAP_PASSWORD"].replace(" ", "")
+            updates["SMTP_PASSWORD"] = updates["BIDS_IMAP_PASSWORD"]       # the morning email goes out from the same Gmail
+        mailbox = (updates.get("BIDS_IMAP_USER") or os.environ.get("BIDS_IMAP_USER") or "").strip()
+        if mailbox:
+            dg["smtp_user"] = mailbox
+        changed = keys.save(updates)
+        if changed:
+            with db.session() as conn:
+                keys.mark_saved(conn, changed)
     target = settings_path()
     header = ("# Saved by the Settings page. Edit here or in the app.\n"
               "# Sections not listed here come from config.example.yaml.\n")

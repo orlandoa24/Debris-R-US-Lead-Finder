@@ -185,6 +185,7 @@ cat > "$PLIST" <<EOF
   <key>EnvironmentVariables</key><dict>
     <key>DEBRIS_DATA_DIR</key><string>$DATA</string>
     <key>DEBRIS_ENV_FILE</key><string>$ENVF</string>
+    <key>DEBRIS_LOG_FILE</key><string>$DATA/logs/app.log</string>
     <key>HOST</key><string>127.0.0.1</string>
     <key>PORT</key><string>$PORT</string>
     <key>SSL_CERT_FILE</key><string>$CERTS</string>
@@ -194,8 +195,8 @@ cat > "$PLIST" <<EOF
   <key>KeepAlive</key><true/>
   <key>ThrottleInterval</key><integer>30</integer>
   <key>ProcessType</key><string>Background</string>
-  <key>StandardOutPath</key><string>$DATA/logs/app.log</string>
-  <key>StandardErrorPath</key><string>$DATA/logs/app.log</string>
+  <key>StandardOutPath</key><string>$DATA/logs/startup.log</string>
+  <key>StandardErrorPath</key><string>$DATA/logs/startup.log</string>
 </dict></plist>
 EOF
 launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
@@ -205,7 +206,8 @@ for _ in $(seq 1 90); do curl -fs "http://127.0.0.1:$PORT/healthz" >/dev/null 2>
 if curl -fs "http://127.0.0.1:$PORT/healthz" >/dev/null 2>&1; then
   ok "Running. On this Mac: http://127.0.0.1:$PORT"
 else
-  warn "It didn't answer yet. Last lines of the log:"; tail -20 "$DATA/logs/app.log" || true; exit 1
+  warn "It didn't answer yet. Last lines of the log:"
+  tail -20 "$DATA/logs/startup.log" 2>/dev/null || true; tail -20 "$DATA/logs/app.log" 2>/dev/null || true; exit 1
 fi
 
 # ---------------------------------------------------------------- 6. stay awake + iPad access

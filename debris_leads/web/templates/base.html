@@ -24,6 +24,10 @@
   <a class="updated" href="/runs" title="Last successful permit update">{% if scrape.running %}Updating…{% else %}Updated {{ last_update_ago }}{% endif %}</a>
 </header>
 <main>
+{% if alerts %}<div class="banner health {{ 'error' if alerts|selectattr('level', 'equalto', 'error')|list else 'warn' }}">
+  <b>Needs attention</b>
+  <ul>{% for h in alerts %}<li>{{ h.text }} <a href="{{ h.link }}">Fix</a></li>{% endfor %}</ul>
+</div>{% endif %}
 {% block content %}{% endblock %}
 </main>
 <footer>Public permit data from county & city portals. Estimates are rules of thumb; confirm on the call.</footer>

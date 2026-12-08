@@ -41,24 +41,33 @@ def _normalize(cfg: dict[str, Any]) -> dict[str, Any]:
     return cfg
 
 
+def _fill_missing(cfg: dict, defaults: dict) -> None:
+    """Add keys that cfg lacks, at any depth. Values cfg already has (lists included) are left alone."""
+    for k, v in defaults.items():
+        if k not in cfg:
+            cfg[k] = v
+        elif isinstance(cfg[k], dict) and isinstance(v, dict):
+            _fill_missing(cfg[k], v)
+
+
 @lru_cache(maxsize=1)
 def load_config() -> dict[str, Any]:
     path = config_path()
     with open(path, encoding="utf-8") as fh:
         cfg = yaml.safe_load(fh) or {}
-    # A config.yaml copied before a new feature existed: take that feature's section from the example.
+    # A config.yaml copied before a new feature existed: take the missing settings from the example.
     example = ROOT / "config.example.yaml"
     if path.resolve() != example.resolve() and example.exists():
         with open(example, encoding="utf-8") as fh:
-            for k, v in (yaml.safe_load(fh) or {}).items():
-                cfg.setdefault(k, v)
+            _fill_missing(cfg, yaml.safe_load(fh) or {})
     return _normalize(cfg)
 
 
-def load_env_file(path: str | Path | None = None) -> int:
-    """Read KEY=VALUE lines from DEBRIS_ENV_FILE (or ./.env) into os.environ without overriding what's set.
+def load_env_file(path: str | Path | None = None, override: bool = False) -> int:
+    """Read KEY=VALUE lines from DEBRIS_ENV_FILE (or ./.env) into os.environ.
 
-    Docker passes .env in itself; the Mac install has nothing else that reads it.
+    Docker passes .env in itself; the Mac install has nothing else that reads it. Existing variables win
+    unless override=True (used for keys saved on the Settings page, which replace older ones).
     """
     p = Path(path or os.environ.get("DEBRIS_ENV_FILE") or ROOT / ".env")
     if not p.is_file():
@@ -72,7 +81,7 @@ def load_env_file(path: str | Path | None = None) -> int:
         key, val = key.strip().removeprefix("export ").strip(), val.strip()
         if len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
             val = val[1:-1]
-        if key and val and key not in os.environ:
+        if key and val and (override or key not in os.environ):
             os.environ[key] = val
             n += 1
     return n

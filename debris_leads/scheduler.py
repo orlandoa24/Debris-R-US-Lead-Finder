@@ -14,15 +14,19 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+import subprocess
+import sys
 import threading
 import time
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 log = logging.getLogger("scheduler")
 TZ = ZoneInfo("America/New_York")
 DEFAULT_TIMES = ["06:15", "13:15"]
 KEEP_BACKUPS = 14
+LOG_MAX_BYTES = 5_000_000      # app.log is moved to app.log.1 past this size (one old copy kept)
 
 
 def schedule_times(cfg: dict) -> list[str]:
@@ -58,10 +62,41 @@ def backup_db(keep: int = KEEP_BACKUPS) -> str:
     return str(target)
 
 
+def rotate_log(force: bool = False) -> bool:
+    """Send this process's output to DEBRIS_LOG_FILE, starting a fresh file once it's past LOG_MAX_BYTES.
+
+    The Mac install sets DEBRIS_LOG_FILE; Docker doesn't (Docker keeps its own logs).
+    """
+    path = os.environ.get("DEBRIS_LOG_FILE")
+    if not path:
+        return False
+    p = Path(path)
+    p.parent.mkdir(parents=True, exist_ok=True)
+    big = p.exists() and p.stat().st_size > LOG_MAX_BYTES
+    if big:
+        p.replace(p.with_name(p.name + ".1"))
+    if not (big or force):
+        return False
+    sys.stdout.flush()
+    sys.stderr.flush()
+    fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o644)
+    os.dup2(fd, 1)
+    os.dup2(fd, 2)
+    os.close(fd)
+    return True
+
+
+def keep_awake() -> None:
+    """On a Mac, stop the computer from sleeping while this process runs (the display can still turn off)."""
+    if sys.platform == "darwin" and os.path.exists("/usr/bin/caffeinate"):
+        subprocess.Popen(["/usr/bin/caffeinate", "-i", "-s", "-w", str(os.getpid())])
+
+
 def daily_job() -> None:
     from . import db, digest, pipeline, storm
     from .config import load_config
 
+    rotate_log()
     load_config.cache_clear()
     cfg = load_config()
     for r in pipeline.run_all(cfg):
@@ -98,11 +133,15 @@ def _recently_updated(hours: float = 6) -> bool:
 
 
 def main() -> None:
+    rotate_log(force=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     import uvicorn
 
+    from . import keys
     from .config import load_config, load_env_file
     load_env_file()
+    keys.load_saved()
+    keep_awake()
 
     server = threading.Thread(target=uvicorn.run, args=("debris_leads.web.app:app",),
                               kwargs={"host": os.environ.get("HOST", "0.0.0.0"), "port": int(os.environ.get("PORT", 8000)),

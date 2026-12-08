@@ -64,6 +64,38 @@
 </section>
 </div>
 
+<section class="card" id="keys">
+  <h2>Connections and keys <small>stored only on your computer; never shown again after saving</small></h2>
+  <input type="hidden" name="keys_section" value="1">
+  <div class="grid3">
+    <div>
+      <h3>SAM.gov (federal bids)</h3>
+      <label class="check"><input type="checkbox" name="bids.sam.enabled" {{ 'checked' if cfg.bids.sam.enabled }}> Check SAM.gov once a day</label>
+      <label>API key <span class="keystate">{{ keystate.SAM_API_KEY }}</span>
+        <input class="secret" name="key.SAM_API_KEY" placeholder="Paste a new key to replace it" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="small muted">Keys expire every 90 days. Get one at sam.gov → your profile → Account Details → Public API Key.</p>
+      <label>Registration expires on <input type="date" name="bids.sam.registration_expires" value="{{ cfg.bids.sam.registration_expires or '' }}"></label>
+      <p class="small muted">Shown on your SAM.gov workspace. You'll get a reminder 30 days before.</p>
+    </div>
+    <div>
+      <h3>Bid-alert mailbox (Gmail)</h3>
+      <label class="check"><input type="checkbox" name="bids.inbox.enabled" {{ 'checked' if cfg.bids.inbox.enabled }}> Read bid alerts from this mailbox</label>
+      <label>Gmail address <input name="key.BIDS_IMAP_USER" value="{{ mailbox }}" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>App Password <span class="keystate">{{ keystate.BIDS_IMAP_PASSWORD }}</span>
+        <input class="secret" name="key.BIDS_IMAP_PASSWORD" placeholder="Paste a new one to replace it" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="small muted">Google Account → Security → App passwords. The morning email is sent from this mailbox too.</p>
+    </div>
+    <div>
+      <h3>Sarasota County permits</h3>
+      <label class="check"><input type="checkbox" name="sources.sarasota_county.enabled" {{ 'checked' if cfg.sources.sarasota_county and cfg.sources.sarasota_county.enabled }}> Check Sarasota County (unincorporated)</label>
+      <label>Citizen Access username <input name="key.SARASOTA_COUNTY_ACA_USER" value="{{ srqco_user }}" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <label>Password <span class="keystate">{{ keystate.SARASOTA_COUNTY_ACA_PASSWORD }}</span>
+        <input class="secret" name="key.SARASOTA_COUNTY_ACA_PASSWORD" placeholder="Enter to change it" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+      <p class="small muted">Free account at aca-prod.accela.com/SARASOTACO.</p>
+    </div>
+  </div>
+</section>
+
 <div class="savebar"><button class="btn">Save settings</button></div>
 </form>
 

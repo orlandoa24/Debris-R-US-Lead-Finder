@@ -37,7 +37,13 @@ def build(conn, cfg: dict) -> tuple[str, str, str]:
                 f"<td>{html.escape(p.get('status_raw') or '')}</td></tr>")
 
     th = "<tr><th>Score</th><th>Job</th><th>Address</th><th>Contractor</th><th>Rec. / quote</th><th>Status</th></tr>"
-    parts = [f"<h2>{html.escape(subject)}</h2>",
+    from .health import issues
+    problems = issues(conn, cfg)
+    parts = [f"<h2>{html.escape(subject)}</h2>"]
+    if problems:
+        parts.append("<div style='background:#fdecea;padding:8px'><b>Needs attention</b><ul>" + "".join(
+            f"<li>{html.escape(h['text'])}</li>" for h in problems) + "</ul></div>")
+    parts += [
              f"<p>{k['active_leads']} active leads · {k['hot_leads']} hot · est. pipeline ${k['pipeline_value']:,.0f}</p>"]
     if storm:
         parts.append("<p style='background:#fff3cd;padding:8px'><b>Weather alert:</b> " +
@@ -63,7 +69,7 @@ def build(conn, cfg: dict) -> tuple[str, str, str]:
             f"<li>{html.escape(p.get('address') or '')}: {html.escape(p.get('contractor_display') or '')} "
             f"({p.get('follow_up')})</li>" for p in follow) + "</ul>")
     body_html = "<html><body style='font-family:sans-serif'>" + "".join(parts) + "</body></html>"
-    body_text = subject + "\n\n" + "\n".join(
+    body_text = subject + "\n\n" + "".join(f"NEEDS ATTENTION: {h['text']}\n" for h in problems) + "\n".join(
         f"[{p['score']}] {p.get('address')}: {p.get('contractor_company') or p.get('contractor_name') or ''} "
         f"{p.get('contractor_phone') or ''} ({p.get('status_raw')})" for p in hot + new)
     return subject, body_text, body_html

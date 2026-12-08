@@ -134,7 +134,19 @@ Your iPhone and computer work the same way: install Tailscale, then open the add
 on the iPad calls through your iPhone (FaceTime/Continuity).
 
 ### Keeping it running
-- **Settings page:** prices, fleet, your costs (landfill $/ton, truck $/hour…), update times, the morning email.
+- **Settings page:** prices, fleet, your costs (landfill $/ton, truck $/hour…), update times, the morning email,
+  and **Connections and keys**: the SAM.gov key, the bid mailbox, the Sarasota County login and your SAM.gov
+  registration date. Keys are saved in `data/keys.env` (only readable by the app's user), replace older ones
+  from `.env`, and are never shown again.
+- **Needs attention:** a red or yellow box on every page, and at the top of the morning email, when:
+  - no permit data has come in for 26 hours
+  - a source has failed 3 checks in a row
+  - a source is on but its key is missing
+  - the SAM.gov key is within 10 days of its 90-day expiry
+  - the SAM.gov registration is within 30 days of expiring
+  - disk space is low
+- **On a Mac:** the app keeps the Mac awake while it runs (the screen can still turn off). Its log
+  (`~/DebrisLeads/data/logs/app.log`) starts a new file past 5 MB, keeping one old copy.
 - **Backups:** a copy of the database is kept every day for 14 days in `data/backups/`. **Settings →
   Download a backup** saves one to your iPad or computer.
 - **New version of the code:** `./deploy/update.sh` on the server. Your data and settings are kept.
